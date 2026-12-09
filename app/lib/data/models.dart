@@ -81,12 +81,16 @@ class PlayerProfile {
     this.battingStyle,
     this.bowlingStyle,
     this.cricHeroesUrl,
+    this.scorecardName,
     this.stats = const PlayerStats(),
   });
 
   final String uid, name, email;
   final String? photoUrl, department, jersey;
   final String? playingRole, battingStyle, bowlingStyle, cricHeroesUrl;
+
+  /// How the player's name appears on scorecards, if different.
+  final String? scorecardName;
   final PlayerStats stats;
 
   String get initials {
@@ -111,6 +115,7 @@ class PlayerProfile {
       battingStyle: _str(m['battingStyle']),
       bowlingStyle: _str(m['bowlingStyle']),
       cricHeroesUrl: _str(m['cricHeroesUrl']),
+      scorecardName: _str(m['scorecardName']),
       stats: PlayerStats.fromMap(m['stats'] as Map<String, dynamic>?),
     );
   }

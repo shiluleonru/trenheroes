@@ -119,6 +119,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   late final _jersey = TextEditingController(text: widget.profile.jersey);
   late final _cricHeroes =
       TextEditingController(text: widget.profile.cricHeroesUrl);
+  late final _scorecardName =
+      TextEditingController(text: widget.profile.scorecardName);
   late String? _role = widget.profile.playingRole;
   late String? _bat = widget.profile.battingStyle;
   late String? _bowl = widget.profile.bowlingStyle;
@@ -137,6 +139,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         'battingStyle': _bat,
         'bowlingStyle': _bowl,
         'cricHeroesUrl': normalizeCricHeroesUrl(_cricHeroes.text),
+        'scorecardName': _clean(_scorecardName.text),
       });
       if (mounted) Navigator.of(context).pop();
     } catch (e) {
@@ -187,6 +190,14 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                       normalizeCricHeroesUrl(v) != null
                   ? null
                   : 'Paste a link to your profile on cricheroes.com',
+            ),
+            TextFormField(
+              controller: _scorecardName,
+              maxLength: 60,
+              decoration: const InputDecoration(
+                  labelText: 'Name on scorecards (optional)',
+                  helperText:
+                      'If CricHeroes shows you differently, e.g. "Arjun N"'),
             ),
             const SizedBox(height: 24),
             FilledButton(

@@ -50,6 +50,7 @@ class Repository {
       'battingStyle',
       'bowlingStyle',
       'cricHeroesUrl',
+      'scorecardName',
     };
     assert(fields.keys.every(editable.contains));
     return _users.doc(uid).update({
@@ -174,6 +175,10 @@ class Repository {
       return [for (final f in fresh) f.$2];
     });
   }
+
+  /// Remembers how [uid]'s name appears on scorecards (admin or the player).
+  Future<void> setScorecardName(String uid, String name) =>
+      _users.doc(uid).update({'scorecardName': name});
 
   Stream<List<Cheer>> watchCheers({int limit = 30}) => _db
       .collection('cheers')
