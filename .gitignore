@@ -8,3 +8,4 @@ firebase/functions/lib/
 firebase/.firebase/
 *-debug.log
 firebase-debug.*.log
+firebase/public/
