@@ -4,14 +4,36 @@ Internal cricket app for Trenser employees (Trensians): player profiles, practic
 
 ## Status
 
-- Planning done: see [docs/plan.md](docs/plan.md) and the live plan doc: https://claude.ai/artifact/VYKwqkGafSA2dS6JWGiJ92
-- Clickable demo (sample data) for the manager demo: https://claude.ai/artifact/F3CZhgrwQjMbczfStGXMoY
-  - Source of the demo screen is in `demo/design-canvas/` (Claude Design canvas format, not production code).
-- Next: scaffold the Flutter app in `app/` and the Firebase backend in `firebase/`.
+- Plan: [docs/plan.md](docs/plan.md) and https://claude.ai/artifact/VYKwqkGafSA2dS6JWGiJ92
+- Clickable demo (sample data): https://claude.ai/artifact/F3CZhgrwQjMbczfStGXMoY (`demo/` is reference only)
+- MVP code: Flutter app in `app/`, Firebase backend in `firebase/`.
+- To run it against a real Firebase project, follow [docs/setup.md](docs/setup.md).
 
-## Decisions
+## Layout
 
-- App: Flutter (one codebase for iOS and Android).
-- Backend: Firebase (Auth, Firestore, Cloud Functions, Cloud Messaging, Storage).
-- Sign-in: Google Workspace accounts on the `trenser.com` domain only, enforced server-side (Auth blocking function + Firestore rules).
-- Brand: shades of blue.
+| Path | What |
+|------|------|
+| `app/` | Flutter app (Android, iOS, web for admin screens) |
+| `app/lib/auth/` | Google sign-in limited to @trenser.com |
+| `app/lib/features/` | Today, practice + RSVP, Who's coming, leaderboards, cheers, profile, admin |
+| `firebase/firestore.rules` | Trensians-only security rules (tested in `firebase/rules-tests`) |
+| `firebase/functions/` | Auth blocking functions, stats + milestone cheers, practice reminders |
+
+## How access is restricted
+
+1. The app asks Google for a trenser.com account (`hd` hint) and refuses others.
+2. **Server side**: Auth blocking functions `beforecreated` / `beforesignedin` reject any account that is not a verified `@trenser.com` Google account, so no Firebase session is ever issued to outsiders. They also set the `admin` claim for captains.
+3. **Server side**: Firestore rules require a verified `@trenser.com` Google token on every read and write; admin actions need the `admin` claim.
+
+## Data model (Firestore)
+
+- `users/{uid}`: profile (name, email, photo, department, jersey, role, styles, `cricHeroesUrl`) and `stats` (written only by functions).
+- `users/{uid}/private/messaging`: push tokens.
+- `practices/{id}`: title, venue, `startsAt`, `attended[]`, `attendanceTaken`; `rsvps/{uid}` with `status: going|cant`.
+- `matchStats/{id}`: one player's figures in one match, entered by an admin from the scorecard.
+- `cheers/{uid_milestone}`: milestone cheers, created by functions (one per milestone).
+- `admins/{email}`: extra admins (read only by functions).
+
+## CricHeroes
+
+CricHeroes has no public API. We store a link to each player's CricHeroes profile and captains enter match figures from scorecards. Never scrape CricHeroes.
