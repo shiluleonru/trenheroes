@@ -17,16 +17,16 @@
     ],
     "headers": [
       {
-        "source": "**/*.@(js|wasm|png|json|otf|ttf)",
+        "source": "**/*.@(png|ico|otf|ttf|woff2)",
         "headers": [
           {
             "key": "Cache-Control",
-            "value": "public, max-age=3600"
+            "value": "public, max-age=86400"
           }
         ]
       },
       {
-        "source": "/index.html",
+        "source": "**/*.@(html|js|mjs|json|wasm)",
         "headers": [
           {
             "key": "Cache-Control",
@@ -35,7 +35,7 @@
         ]
       },
       {
-        "source": "/flutter_service_worker.js",
+        "source": "/",
         "headers": [
           {
             "key": "Cache-Control",
