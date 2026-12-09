@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 
 import 'auth/domain.dart';
 import 'auth/sign_in_screen.dart';
-import 'core/messaging.dart';
 import 'core/providers.dart';
 import 'core/theme.dart';
 import 'core/widgets.dart';
@@ -51,11 +50,7 @@ class _SignedInState extends ConsumerState<_SignedIn> {
   void initState() {
     super.initState();
     final user = ref.read(authUserProvider).value!;
-    final repo = ref.read(repositoryProvider);
-    _setup = repo.ensureProfile(user).then((_) {
-      // Push setup is best-effort; the app works without it.
-      setUpMessaging(repo, user.uid).catchError((_) {});
-    });
+    _setup = ref.read(repositoryProvider).ensureProfile(user);
   }
 
   @override

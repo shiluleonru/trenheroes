@@ -1,90 +1,101 @@
-# TrenHeroes setup
+# TrenHeroes setup (free Spark plan)
 
-What has to be done by a person (it needs Trenser accounts or billing), then
-how to run the app.
+TrenHeroes runs on Firebase's free **Spark** plan: no card, no billing.
+Blaze-only extras (push notifications, server-side sign-in blocking) are
+listed at the end under "Moving to Blaze".
 
-## 1. One-time setup that needs Shilu (or Trenser IT)
+## 1. Firebase console (Shilu, about 15 minutes)
 
-### Firebase project
-1. In the [Firebase console](https://console.firebase.google.com/), sign in with a
-   **@trenser.com** account and create a project named `trenheroes` (any free
-   project ID; update `firebase/.firebaserc` if it differs).
-2. Upgrade the project to the **Blaze (pay as you go)** plan. Cloud Functions and
-   Auth blocking functions need it. At Trenser's size, usage stays inside the free
-   quota; set a budget alert of, say, USD 10/month.
-3. **Authentication → Sign-in method**: enable **Google** only. Leave every other
-   provider off.
-4. **Authentication → Settings**: upgrade to **Firebase Authentication with
-   Identity Platform** (free up to 50k monthly users). This is required for the
-   blocking functions that reject non-Trenser accounts.
-5. **Firestore Database**: create it in production mode, location
-   `asia-south1 (Mumbai)`.
-6. **Project settings → Users and permissions**: add the developer(s) as Editor.
-7. Decide the first admins (captains). Their emails go in `ADMIN_EMAILS` (step 3).
+Use your **@trenser.com** Google account at https://console.firebase.google.com/.
 
-### Google Workspace (Trenser IT)
-- Confirm third-party apps may use "Sign in with Google" for trenser.com accounts.
-  If Workspace restricts OAuth apps, IT must mark the TrenHeroes OAuth client as
-  trusted (Admin console → Security → API controls → App access control).
-- On the OAuth consent screen (Google Cloud console, same project), set
-  **User type: Internal**. That alone limits sign-in to the trenser.com Workspace.
+1. **Create project**, e.g. `trenheroes`. Google Analytics: off. Note the project ID.
+2. **Build → Authentication → Get started → Sign-in method**: enable **Google**
+   only (pick your email as the support email). Leave every other provider off.
+3. **Build → Firestore Database → Create database**: Standard edition,
+   location `asia-south1 (Mumbai)`, **production mode**.
+4. **Firestore → Data → Start collection** `admins`. Add one document per
+   captain, with the **document ID = their email in lowercase** (for example
+   `shilu.leon@trenser.com`). Fields are not needed; add `role: "captain"` if the
+   console insists on one. More admins later: add more docs here.
+5. **Project settings → Users and permissions**: add the developer(s) as Editor.
 
-### Store accounts (as the Trenser organization, not personal)
-- **Apple Developer Program**, organization enrollment: USD 99/year. Needs Trenser's
-  D-U-N-S number and someone with legal authority to sign. Approval takes days to weeks.
-  For an internal-only app, ask Apple about **Apple Business Manager custom apps**
-  (private distribution) as well.
-- **Google Play Console**, organization account: USD 25 one time. Needs D-U-N-S too.
-  Internal apps can be published as a **private app via Managed Google Play** or
-  through closed testing tracks.
+## 2. Google Workspace (Trenser IT)
 
-## 2. Connect the code to Firebase (developer, about 30 minutes)
+In the Google Cloud console for the same project
+(https://console.cloud.google.com/apis/credentials/consent), set the OAuth consent
+screen **User type: Internal**. Google then refuses sign-in from any account
+outside the trenser.com Workspace, before Firebase is reached. This is the
+server-side sign-in gate on the Spark plan.
+
+## How Trensians-only access works on Spark
+
+1. Google consent screen is Internal (step 2): non-Trenser accounts can't sign in.
+2. The app asks Google for trenser.com accounts and signs out anything else.
+3. **Firestore rules** (`firebase/firestore.rules`) refuse every read and write unless
+   the token is a verified `@trenser.com` Google account. Admin actions need the
+   email in `admins/`. Tested in `firebase/rules-tests`.
+
+So even if someone outside Trenser got a Firebase login, they could see no data.
+
+## 3. Connect the code (developer, about 30 minutes)
 
 ```bash
-# Tools: Flutter SDK, Node.js 22, Java 21 (emulators), Firebase CLI, FlutterFire CLI
+# Tools: Flutter SDK, Node.js 22, Java 21 (emulator), Firebase CLI, FlutterFire CLI
 npm install -g firebase-tools
 dart pub global activate flutterfire_cli
 firebase login
 
 cd app
-flutterfire configure --project=<your-project-id> --platforms=android,ios,web
-# This overwrites lib/firebase_options.dart and adds google-services files.
+flutterfire configure --project=<project-id> --platforms=android,ios,web
+# Overwrites lib/firebase_options.dart and adds the google-services files.
+
+cd ../firebase
+firebase use <project-id>
+firebase deploy --only firestore      # rules + indexes, free on Spark
 ```
 
-Then:
-- **Android**: add the debug and release SHA-1/SHA-256 fingerprints to the Android
-  app in Firebase project settings (`cd android && ./gradlew signingReport`), and
-  re-download `google-services.json`.
-- **iOS**: follow the google_sign_in iOS steps: add the `REVERSED_CLIENT_ID` URL
-  scheme from `GoogleService-Info.plist` to `ios/Runner/Info.plist`, and enable
-  Push Notifications + Background Modes (remote notifications) in Xcode. Upload an
-  APNs key to Firebase (Project settings → Cloud Messaging).
-
-## 3. Deploy the backend
-
-```bash
-cd firebase/functions && npm ci
-cd ..
-firebase deploy --only firestore,functions
-# The CLI asks for ADMIN_EMAILS on first deploy, e.g.
-#   captain.one@trenser.com,captain.two@trenser.com
-```
-
-After deploying, in **Authentication → Settings → Blocking functions**, check that
-`beforecreated` (Before account creation) and `beforesignedin` (Before sign in)
-are selected.
-
-More admins later: add an empty document `admins/<email in lowercase>` in Firestore.
-The user gets admin rights at their next sign-in.
+- **Android**: add the debug and release SHA-1 and SHA-256 fingerprints to the
+  Android app in Project settings (`cd app/android && ./gradlew signingReport`),
+  then download `google-services.json` again.
+- **iOS**: add the `REVERSED_CLIENT_ID` from `GoogleService-Info.plist` as a URL
+  scheme in `ios/Runner/Info.plist` (google_sign_in iOS setup).
+- **Web admin (optional)**: `cd app && flutter build web`, then
+  `cd ../firebase && firebase deploy --only hosting` (Hosting is free on Spark).
 
 ## 4. Run and test
 
 ```bash
-cd app && flutter run                 # device or simulator
-cd app && flutter test                # app tests
-cd firebase/functions && npm test     # stats, milestones, domain gate
-cd firebase/rules-tests && npm ci && npm test   # Firestore rules on the emulator
+cd app && flutter run                 # phone or simulator
+cd app && flutter test
+cd firebase/rules-tests && npm ci && npm test   # rules on the emulator
 ```
 
-The admin screens also work on the web: `cd app && flutter build web` then
-`cd firebase && firebase deploy --only hosting`.
+## Spark plan limits (plenty for Trenser)
+
+50k Firestore reads and 20k writes per day, 1 GiB stored. A squad of 50 using
+the app daily uses a few thousand reads.
+
+## What works differently on Spark
+
+| Feature | On Spark (now) | On Blaze |
+|---|---|---|
+| Practice reminders | Admin taps "Copy reminder for no-replies" and pastes it in the team chat | Push notification to each non-responder, plus a daily 6 PM IST auto reminder |
+| Milestone cheers | Created by the admin's app when figures are saved; shown in the app's Cheers feed | Same, plus a push notification to everyone |
+| Blocking non-Trenser sign-in | Internal consent screen + Firestore rules | Also Auth blocking functions, so no Firebase account is ever created |
+
+## Moving to Blaze later
+
+Blaze is pay-as-you-go with a free tier; Trenser's usage would stay near USD 0.
+The code for the extras is already in `firebase/functions/` (not deployed now):
+
+1. Upgrade the project to Blaze and set a budget alert.
+2. Authentication → Settings: upgrade to **Identity Platform**.
+3. Re-add `firebase_messaging` to the app and save each device's token to
+   `users/{uid}/private/messaging` (`tokens` array), subscribing to the `cheers` topic.
+   Add a "Remind players" button that calls the `sendPracticeReminder` callable
+   (region `asia-south1`).
+4. Add the `functions` entry back to `firebase/firebase.json`:
+   `"functions": [{"source": "functions", "predeploy": ["npm --prefix \"$RESOURCE_DIR\" run build"]}]`
+   then `firebase deploy --only functions`.
+5. In Authentication → Settings → Blocking functions, select `beforecreated` and
+   `beforesignedin`.

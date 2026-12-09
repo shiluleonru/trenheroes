@@ -1,5 +1,4 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -10,21 +9,17 @@ import '../data/repository.dart';
 final authServiceProvider =
     Provider<AuthService>((ref) => AuthService(FirebaseAuth.instance));
 
-final repositoryProvider = Provider<Repository>((ref) => Repository(
-      FirebaseFirestore.instance,
-      FirebaseFunctions.instanceFor(region: 'asia-south1'),
-    ));
+final repositoryProvider =
+    Provider<Repository>((ref) => Repository(FirebaseFirestore.instance));
 
 final authUserProvider = StreamProvider<User?>(
     (ref) => ref.watch(authServiceProvider).authStateChanges());
 
-/// True when the signed-in user has the `admin` custom claim
-/// (set server-side by the Auth blocking function).
+/// True when the signed-in user's email is in the Firestore `admins` list.
 final isAdminProvider = FutureProvider<bool>((ref) async {
-  final user = ref.watch(authUserProvider).value;
-  if (user == null) return false;
-  final token = await user.getIdTokenResult();
-  return token.claims?['admin'] == true;
+  final email = ref.watch(authUserProvider).value?.email;
+  if (email == null) return false;
+  return ref.watch(repositoryProvider).isAdmin(email);
 });
 
 final myProfileProvider = StreamProvider<PlayerProfile?>((ref) {

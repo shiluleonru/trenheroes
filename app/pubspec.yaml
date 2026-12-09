@@ -42,9 +42,6 @@ dependencies:
   flutter_riverpod: ^3.5.0
   intl: ^0.20.3
   url_launcher: ^6.3.3
-  firebase_messaging: ^17.1.0
-  cloud_functions: ^7.1.0
-
 dev_dependencies:
   flutter_test:
     sdk: flutter

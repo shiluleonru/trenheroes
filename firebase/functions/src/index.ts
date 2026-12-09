@@ -2,7 +2,7 @@ import {initializeApp} from "firebase-admin/app";
 import {FieldValue, getFirestore} from "firebase-admin/firestore";
 import {getMessaging} from "firebase-admin/messaging";
 import {setGlobalOptions} from "firebase-functions/v2";
-import {onDocumentWritten} from "firebase-functions/v2/firestore";
+import {onDocumentCreated} from "firebase-functions/v2/firestore";
 import {HttpsError, onCall} from "firebase-functions/v2/https";
 import {
   AuthBlockingEvent,
@@ -11,11 +11,13 @@ import {
   HttpsError as AuthError,
 } from "firebase-functions/v2/identity";
 import {onSchedule} from "firebase-functions/v2/scheduler";
-import {defineList} from "firebase-functions/params";
 import * as logger from "firebase-functions/logger";
 
 import {rejectionReason} from "./domain";
-import {CareerStats, computeStats, MatchStat, milestonesCrossed} from "./stats";
+
+// BLAZE PLAN ONLY. These functions are not deployed while TrenHeroes runs on
+// the free Spark plan (firebase.json has no "functions" entry). See
+// docs/setup.md "Moving to Blaze" for what they add and how to turn them on.
 
 initializeApp();
 const db = getFirestore();
@@ -24,24 +26,15 @@ const REGION = "asia-south1";
 const CHEERS_TOPIC = "cheers";
 setGlobalOptions({region: REGION, maxInstances: 10});
 
-/** Bootstrap admins (captains). More can be added as docs in `admins/{email}`. */
-const ADMIN_EMAILS = defineList("ADMIN_EMAILS", {
-  default: [],
-  description: "Comma-separated @trenser.com emails that get admin rights.",
-});
-
 // ---------------------------------------------------------------------------
 // Trensians-only access: Auth blocking functions. These run on Google's side
 // before any account is created or any ID token is issued, so a non-Trenser
 // account can never get a Firebase session, whatever the client does.
 // ---------------------------------------------------------------------------
 
-async function isAdminEmail(email: string): Promise<boolean> {
-  const e = email.toLowerCase();
-  if (ADMIN_EMAILS.value().map((x) => x.trim().toLowerCase()).includes(e)) {
-    return true;
-  }
-  return (await db.collection("admins").doc(e).get()).exists;
+async function isAdminEmail(email: string | undefined): Promise<boolean> {
+  if (!email) return false;
+  return (await db.collection("admins").doc(email.toLowerCase()).get()).exists;
 }
 
 async function gate(event: AuthBlockingEvent) {
@@ -55,57 +48,25 @@ async function gate(event: AuthBlockingEvent) {
     logger.warn("Blocked sign-in", {email: user?.email, reason});
     throw new AuthError("permission-denied", reason);
   }
-  return {customClaims: {admin: await isAdminEmail(user!.email!)}};
 }
 
 export const beforecreated = beforeUserCreated(gate);
 export const beforesignedin = beforeUserSignedIn(gate);
 
 // ---------------------------------------------------------------------------
-// Stats, leaderboards and milestone cheers.
+// Push a notification for each new milestone cheer (cheers are created by the
+// admin's app when match figures are saved).
 // ---------------------------------------------------------------------------
 
-export const onMatchStatWritten = onDocumentWritten(
-  "matchStats/{statId}",
-  async (event) => {
-    const after = event.data?.after.data() as MatchStat | undefined;
-    const before = event.data?.before.data() as MatchStat | undefined;
-    const uid = after?.uid ?? before?.uid;
-    if (!uid) return;
-
-    const entries = await db.collection("matchStats").where("uid", "==", uid).get();
-    const stats = computeStats(entries.docs.map((d) => d.data() as MatchStat));
-    const userRef = db.collection("users").doc(uid);
-    const userSnap = await userRef.get();
-    const prev = (userSnap.get("stats") ?? {}) as Partial<CareerStats>;
-    const name = (userSnap.get("name") as string | undefined) ?? "A Trensian";
-    await userRef.set({stats}, {merge: true});
-
-    // Only cheer on new entries, not on corrections or deletions.
-    if (!after || before) return;
-    const milestones = milestonesCrossed(
-      name, {...computeStats([]), ...prev}, stats, after);
-    for (const m of milestones) {
-      try {
-        await db.collection("cheers").doc(`${uid}_${m.key}`).create({
-          uid,
-          playerName: name,
-          title: m.title,
-          detail: m.detail,
-          createdAt: FieldValue.serverTimestamp(),
-        });
-      } catch {
-        logger.info("Milestone already cheered", {uid, key: m.key});
-        continue;
-      }
-      await getMessaging().send({
-        topic: CHEERS_TOPIC,
-        notification: {title: `🏏 ${m.title}`, body: m.detail},
-        data: {type: "cheer", uid},
-      }).catch((e) => logger.error("Cheer push failed", e));
-    }
-  },
-);
+export const onCheerCreated = onDocumentCreated("cheers/{cheerId}", async (event) => {
+  const cheer = event.data?.data();
+  if (!cheer) return;
+  await getMessaging().send({
+    topic: CHEERS_TOPIC,
+    notification: {title: `🏏 ${cheer.title}`, body: cheer.detail ?? ""},
+    data: {type: "cheer", uid: String(cheer.uid ?? "")},
+  });
+});
 
 // ---------------------------------------------------------------------------
 // Practice reminders to players who have not replied.
@@ -164,7 +125,7 @@ async function remindNonResponders(practiceId: string): Promise<number> {
 }
 
 export const sendPracticeReminder = onCall(async (request) => {
-  if (request.auth?.token.admin !== true) {
+  if (!(await isAdminEmail(request.auth?.token.email))) {
     throw new HttpsError("permission-denied", "Only admins can send reminders.");
   }
   const practiceId = request.data?.practiceId;

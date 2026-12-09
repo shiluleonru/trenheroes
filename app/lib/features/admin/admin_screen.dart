@@ -28,7 +28,7 @@ class AdminScreen extends StatelessWidget {
             leading: const Icon(Icons.scoreboard, color: BrandColors.primary),
             title: const Text('Enter match figures'),
             subtitle: const Text(
-                'From the CricHeroes scorecard. Updates leaderboards and cheers.'),
+                'From the scorecard. Updates leaderboards and cheers.'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => open(const MatchStatsScreen()),
           ),

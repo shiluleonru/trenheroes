@@ -17,19 +17,37 @@ class PlayerStats {
     this.wickets = 0,
     this.runsConceded = 0,
     this.bestWickets = 0,
+    this.fiveWicketHauls = 0,
     this.catches = 0,
     this.runOuts = 0,
     this.stumpings = 0,
   });
 
   final int matches, runs, ballsFaced, highScore, fifties, hundreds;
-  final int wickets, runsConceded, bestWickets;
+  final int wickets, runsConceded, bestWickets, fiveWicketHauls;
   final int catches, runOuts, stumpings;
 
   int get dismissals => catches + runOuts + stumpings;
 
   double? get strikeRate =>
       ballsFaced == 0 ? null : runs * 100 / ballsFaced;
+
+  Map<String, int> toMap() => {
+        'matches': matches,
+        'runs': runs,
+        'ballsFaced': ballsFaced,
+        'highScore': highScore,
+        'fifties': fifties,
+        'hundreds': hundreds,
+        'wickets': wickets,
+        'runsConceded': runsConceded,
+        'bestWickets': bestWickets,
+        'fiveWicketHauls': fiveWicketHauls,
+        'catches': catches,
+        'runOuts': runOuts,
+        'stumpings': stumpings,
+        'dismissals': dismissals,
+      };
 
   factory PlayerStats.fromMap(Map<String, dynamic>? m) {
     if (m == null) return const PlayerStats();
@@ -43,6 +61,7 @@ class PlayerStats {
       wickets: _int(m['wickets']),
       runsConceded: _int(m['runsConceded']),
       bestWickets: _int(m['bestWickets']),
+      fiveWicketHauls: _int(m['fiveWicketHauls']),
       catches: _int(m['catches']),
       runOuts: _int(m['runOuts']),
       stumpings: _int(m['stumpings']),
@@ -175,6 +194,21 @@ class MatchStatEntry {
   final int runs, balls, wickets, runsConceded, catches, runOuts, stumpings;
   final double overs;
   final bool notOut;
+
+  factory MatchStatEntry.fromMap(Map<String, dynamic> m) => MatchStatEntry(
+        uid: _str(m['uid']) ?? '',
+        matchName: _str(m['matchName']) ?? '',
+        playedOn: _date(m['playedOn']),
+        runs: _int(m['runs']),
+        balls: _int(m['balls']),
+        notOut: m['notOut'] == true,
+        wickets: _int(m['wickets']),
+        runsConceded: _int(m['runsConceded']),
+        overs: (m['overs'] as num?)?.toDouble() ?? 0,
+        catches: _int(m['catches']),
+        runOuts: _int(m['runOuts']),
+        stumpings: _int(m['stumpings']),
+      );
 
   Map<String, dynamic> toMap() => {
         'uid': uid,

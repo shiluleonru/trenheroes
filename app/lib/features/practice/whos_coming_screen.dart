@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -22,18 +23,16 @@ class _WhosComingScreenState extends ConsumerState<WhosComingScreen> {
 
   bool get _started => DateTime.now().isAfter(widget.practice.startsAt);
 
-  Future<void> _remind() async {
-    setState(() => _busy = true);
-    try {
-      final sent = await ref
-          .read(repositoryProvider)
-          .sendPracticeReminder(widget.practice.id);
-      if (mounted) showSnack(context, 'Reminder sent to $sent players');
-    } catch (e) {
-      if (mounted) showSnack(context, 'Could not send reminder: $e');
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+  /// Push reminders need Cloud Functions (Blaze plan). On Spark the admin
+  /// copies a ready-made message into the team's Teams/WhatsApp group.
+  Future<void> _copyReminder(List<PlayerProfile> noReply) async {
+    final when = practiceDateFormat.format(widget.practice.startsAt);
+    final names = noReply.map((p) => p.name).join(', ');
+    final text = 'Practice $when at ${widget.practice.venue}. '
+        'Please RSVP in TrenHeroes.'
+        '${names.isEmpty ? '' : ' Still waiting on: $names.'}';
+    await Clipboard.setData(ClipboardData(text: text));
+    if (mounted) showSnack(context, 'Reminder copied. Paste it in the team chat.');
   }
 
   Future<void> _saveAttendance() async {
@@ -53,6 +52,7 @@ class _WhosComingScreenState extends ConsumerState<WhosComingScreen> {
   @override
   Widget build(BuildContext context) {
     final rsvps = ref.watch(rsvpsProvider(widget.practice.id)).value ?? {};
+    final players = ref.watch(playersProvider).value ?? const [];
     return Scaffold(
       appBar: AppBar(title: const Text("Who's coming")),
       body: ref.watch(playersProvider).view((players) {
@@ -110,9 +110,11 @@ class _WhosComingScreenState extends ConsumerState<WhosComingScreen> {
                   icon: const Icon(Icons.fact_check),
                   label: const Text('Save attendance'))
               : FilledButton.icon(
-                  onPressed: _busy ? null : _remind,
-                  icon: const Icon(Icons.notifications_active),
-                  label: const Text('Remind players with no reply')),
+                  onPressed: () => _copyReminder(players
+                      .where((p) => !rsvps.containsKey(p.uid))
+                      .toList()),
+                  icon: const Icon(Icons.copy),
+                  label: const Text('Copy reminder for no-replies')),
         ),
       ),
     );

@@ -42,7 +42,7 @@ class _MatchStatsScreenState extends ConsumerState<MatchStatsScreen> {
     if (!_form.currentState!.validate()) return;
     setState(() => _saving = true);
     try {
-      await ref.read(repositoryProvider).addMatchStat(
+      final cheers = await ref.read(repositoryProvider).addMatchStat(
           MatchStatEntry(
             uid: _uid!,
             matchName: _match.text.trim(),
@@ -59,7 +59,11 @@ class _MatchStatsScreenState extends ConsumerState<MatchStatsScreen> {
           ),
           ref.read(authUserProvider).value!.uid);
       if (!mounted) return;
-      showSnack(context, 'Saved. Leaderboards update in a few seconds.');
+      showSnack(
+          context,
+          cheers.isEmpty
+              ? 'Saved. Leaderboards updated.'
+              : 'Saved. Cheer posted: ${cheers.map((c) => c.title).join(', ')}');
       setState(() {
         _uid = null;
         _notOut = false;

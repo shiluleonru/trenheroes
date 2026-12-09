@@ -18,7 +18,7 @@ const google = (email, extra = {}) => ({
 });
 
 const arjun = () => env.authenticatedContext("arjun", google("arjun.nair@trenser.com")).firestore();
-const captain = () => env.authenticatedContext("cap", google("captain@trenser.com", {admin: true})).firestore();
+const captain = () => env.authenticatedContext("cap", google("Captain@trenser.com")).firestore();
 const outsider = () => env.authenticatedContext("eve", google("eve@gmail.com")).firestore();
 const lookalike = () => env.authenticatedContext("mal", google("mal@trenser.com.evil.io")).firestore();
 const passwordUser = () => env.authenticatedContext("pw", {
@@ -40,6 +40,7 @@ beforeEach(async () => {
     await setDoc(doc(db, "users/arjun"), {name: "Arjun Nair", email: "arjun.nair@trenser.com", stats: {runs: 10}});
     await setDoc(doc(db, "practices/p1"), {title: "Nets", venue: "Office ground", startsAt: new Date()});
     await setDoc(doc(db, "cheers/c1"), {title: "First 100"});
+    await setDoc(doc(db, "admins/captain@trenser.com"), {});
   });
 });
 
@@ -76,6 +77,12 @@ test("players edit profile fields but never stats", async () => {
   await assertFails(updateDoc(doc(captain(), "users/arjun"), {jersey: "1"}));
 });
 
+test("only admins write stats, and nothing else on someone's profile", async () => {
+  await assertSucceeds(updateDoc(doc(captain(), "users/arjun"), {stats: {runs: 112}}));
+  await assertFails(updateDoc(doc(captain(), "users/arjun"), {stats: {runs: 1}, name: "X"}));
+  await assertFails(updateDoc(doc(arjun(), "users/arjun"), {stats: {runs: 999}}));
+});
+
 test("CricHeroes link must point at cricheroes", async () => {
   await assertSucceeds(updateDoc(doc(arjun(), "users/arjun"), {cricHeroesUrl: "https://cricheroes.com/player-profile/1/arjun"}));
   await assertSucceeds(updateDoc(doc(arjun(), "users/arjun"), {cricHeroesUrl: null}));
@@ -99,15 +106,28 @@ test("only admins schedule practice, mark attendance, enter figures", async () =
   await assertSucceeds(addDoc(collection(captain(), "matchStats"), {uid: "arjun", runs: 100}));
 });
 
-test("an admin claim on a non-Trenser account grants nothing", async () => {
-  const fake = env.authenticatedContext("x", google("x@gmail.com", {admin: true})).firestore();
-  await assertFails(addDoc(collection(fake, "practices"), {title: "x"}));
+test("admin rights come only from the admins list, never from a token claim", async () => {
+  const claimOnly = env.authenticatedContext("x", google("x@trenser.com", {admin: true})).firestore();
+  await assertFails(addDoc(collection(claimOnly, "practices"), {title: "x"}));
+  await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), "admins/eve@gmail.com"), {}));
+  await assertFails(addDoc(collection(outsider(), "practices"), {title: "x"}));
 });
 
-test("nobody writes cheers or admins from the client", async () => {
-  await assertFails(setDoc(doc(captain(), "cheers/c2"), {title: "fake"}));
+test("admins list: check yourself only, nobody edits it from the app", async () => {
+  await assertSucceeds(getDoc(doc(arjun(), "admins/arjun.nair@trenser.com")));
+  await assertSucceeds(getDoc(doc(captain(), "admins/captain@trenser.com")));
+  await assertFails(getDoc(doc(arjun(), "admins/captain@trenser.com")));
+  await assertFails(setDoc(doc(arjun(), "admins/arjun.nair@trenser.com"), {}));
   await assertFails(setDoc(doc(captain(), "admins/arjun.nair@trenser.com"), {}));
-  await assertFails(getDoc(doc(arjun(), "admins/arjun.nair@trenser.com")));
+});
+
+test("cheers: admins create once, players never", async () => {
+  const cheer = {uid: "arjun", playerName: "Arjun Nair", title: "Arjun Nair hit their first 50", detail: "52 off 30"};
+  await assertFails(setDoc(doc(arjun(), "cheers/arjun_fifty-1"), cheer));
+  await assertFails(setDoc(doc(captain(), "cheers/someoneelse_fifty-1"), cheer));
+  await assertFails(setDoc(doc(captain(), "cheers/arjun_fifty-1"), {...cheer, extra: 1}));
+  await assertSucceeds(setDoc(doc(captain(), "cheers/arjun_fifty-1"), cheer));
+  await assertFails(setDoc(doc(captain(), "cheers/arjun_fifty-1"), {...cheer, title: "edited"}));
 });
 
 test("push tokens are private to their owner", async () => {

@@ -1,16 +1,15 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import 'models.dart';
+import 'stats.dart';
 
 /// All Firestore access for the app. Security is enforced by
 /// firebase/firestore.rules; this class only shapes the data.
 class Repository {
-  Repository(this._db, this._functions);
+  Repository(this._db);
 
   final FirebaseFirestore _db;
-  final FirebaseFunctions _functions;
 
   CollectionReference<Map<String, dynamic>> get _users =>
       _db.collection('users');
@@ -59,11 +58,10 @@ class Repository {
     });
   }
 
-  Future<void> saveMessagingToken(String uid, String token) =>
-      _users.doc(uid).collection('private').doc('messaging').set({
-        'tokens': FieldValue.arrayUnion([token]),
-        'updatedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
+  /// Admins (captains) are listed as docs `admins/{email}` in Firestore,
+  /// added by hand in the Firebase console. Rules check the same list.
+  Future<bool> isAdmin(String email) async =>
+      (await _db.collection('admins').doc(email.toLowerCase()).get()).exists;
 
   // ---- Leaderboards ----
 
@@ -133,22 +131,49 @@ class Repository {
         'attendanceTaken': true,
       });
 
-  /// Push reminder to players who have not replied (admin only, server-checked).
-  Future<int> sendPracticeReminder(String practiceId) async {
-    final res = await _functions
-        .httpsCallable('sendPracticeReminder')
-        .call<Map<String, dynamic>>({'practiceId': practiceId});
-    return (res.data['sent'] as num?)?.toInt() ?? 0;
-  }
-
   // ---- Match stats and cheers ----
 
-  Future<void> addMatchStat(MatchStatEntry entry, String enteredBy) =>
-      _db.collection('matchStats').add({
-        ...entry.toMap(),
-        'enteredBy': enteredBy,
-        'createdAt': FieldValue.serverTimestamp(),
-      });
+  /// Saves one player's match figures, recalculates their career stats and
+  /// creates cheers for any milestone reached. Runs in the admin's app
+  /// because the free Spark plan has no Cloud Functions; rules allow these
+  /// writes only for admins.
+  Future<List<Milestone>> addMatchStat(
+      MatchStatEntry entry, String enteredBy) async {
+    await _db.collection('matchStats').add({
+      ...entry.toMap(),
+      'enteredBy': enteredBy,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+    final all = await _db
+        .collection('matchStats')
+        .where('uid', isEqualTo: entry.uid)
+        .get();
+    final stats =
+        computeStats(all.docs.map((d) => MatchStatEntry.fromMap(d.data())));
+
+    return _db.runTransaction((tx) async {
+      final userRef = _users.doc(entry.uid);
+      final user = PlayerProfile.fromDoc(await tx.get(userRef));
+      final milestones =
+          milestonesCrossed(user.name, user.stats, stats, entry);
+      final fresh = <(DocumentReference<Map<String, dynamic>>, Milestone)>[];
+      for (final m in milestones) {
+        final ref = _db.collection('cheers').doc('${entry.uid}_${m.key}');
+        if (!(await tx.get(ref)).exists) fresh.add((ref, m));
+      }
+      tx.update(userRef, {'stats': stats.toMap()});
+      for (final (ref, m) in fresh) {
+        tx.set(ref, {
+          'uid': entry.uid,
+          'playerName': user.name,
+          'title': m.title,
+          'detail': m.detail,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      }
+      return [for (final f in fresh) f.$2];
+    });
+  }
 
   Stream<List<Cheer>> watchCheers({int limit = 30}) => _db
       .collection('cheers')
