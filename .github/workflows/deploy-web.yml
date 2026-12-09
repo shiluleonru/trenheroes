@@ -1,0 +1,54 @@
+name: Deploy web app
+
+# Publishes the Flutter web app to Firebase Hosting (free on the Spark plan).
+# - Pull requests get a temporary preview link, posted as a PR comment.
+# - Merges to main go live at https://trenheroes.web.app
+# Needs the repo secret FIREBASE_SERVICE_ACCOUNT_TRENHEROES (see docs/setup.md).
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: write
+  checks: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      HAS_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_TRENHEROES != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Skip when the Firebase key is not set up yet
+        if: env.HAS_KEY != 'true'
+        run: echo "::notice::Add the FIREBASE_SERVICE_ACCOUNT_TRENHEROES secret to deploy (docs/setup.md)."
+      - uses: subosito/flutter-action@v2
+        if: env.HAS_KEY == 'true'
+        with:
+          channel: stable
+          cache: true
+      - name: Build web app
+        if: env.HAS_KEY == 'true'
+        working-directory: app
+        run: flutter build web --release
+      - name: Deploy preview (pull request)
+        if: env.HAS_KEY == 'true' && github.event_name == 'pull_request'
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_TRENHEROES }}
+          projectId: trenheroes
+          entryPoint: firebase
+          expires: 7d
+      - name: Deploy live (main)
+        if: env.HAS_KEY == 'true' && github.event_name == 'push'
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_TRENHEROES }}
+          projectId: trenheroes
+          entryPoint: firebase
+          channelId: live

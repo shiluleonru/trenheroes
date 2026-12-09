@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/install_banner.dart';
 import '../core/providers.dart';
 import '../core/theme.dart';
 import 'auth_service.dart';
@@ -88,6 +89,8 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                 const SizedBox(height: 12),
                 const Text('Use your @$allowedDomain account',
                     style: TextStyle(color: Colors.white70)),
+                const SizedBox(height: 16),
+                const InstallBanner(onDark: true),
               ],
             ),
           ),

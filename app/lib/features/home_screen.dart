@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/install_banner.dart';
 import '../core/providers.dart';
 import '../core/theme.dart';
 import '../core/widgets.dart';
@@ -28,6 +29,7 @@ class HomeScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.only(bottom: 24),
         children: [
+          const InstallBanner(),
           const SectionTitle('Next practice'),
           practices.view((list) => list.isEmpty
               ? const Card(

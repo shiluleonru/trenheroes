@@ -12,6 +12,11 @@ class NotTrensianException implements Exception {
       'Only @$allowedDomain Google accounts can use TrenHeroes.';
 }
 
+/// Thrown while the browser leaves the page for Google's sign-in.
+class RedirectingSignIn implements Exception {
+  const RedirectingSignIn();
+}
+
 /// Google sign-in limited to the Trenser Workspace domain.
 class AuthService {
   AuthService(this._auth);
@@ -34,7 +39,18 @@ class AuthService {
     final provider = GoogleAuthProvider()
       ..setCustomParameters({'hd': allowedDomain, 'prompt': 'select_account'});
     if (kIsWeb) {
-      credential = await _auth.signInWithPopup(provider);
+      try {
+        credential = await _auth.signInWithPopup(provider);
+      } on FirebaseAuthException catch (e) {
+        // Some phone browsers and installed web apps block popups.
+        if (e.code != 'popup-blocked' &&
+            e.code != 'operation-not-supported-in-this-environment') {
+          rethrow;
+        }
+        await _auth.signInWithRedirect(provider);
+        // The page reloads; authStateChanges() picks the user up after.
+        throw const RedirectingSignIn();
+      }
     } else {
       await _ensureGoogleInitialized();
       final account = await GoogleSignIn.instance.authenticate();
@@ -66,6 +82,12 @@ class AuthService {
 /// Turns sign-in errors into a message for the sign-in screen.
 String describeSignInError(Object error) {
   if (error is NotTrensianException) return error.toString();
+  if (error is RedirectingSignIn) return 'Opening Google sign-in…';
+  if (error is FirebaseAuthException &&
+      (error.code == 'popup-closed-by-user' ||
+          error.code == 'cancelled-popup-request')) {
+    return 'Sign-in was cancelled.';
+  }
   if (error is GoogleSignInException &&
       error.code == GoogleSignInExceptionCode.canceled) {
     return 'Sign-in was cancelled.';

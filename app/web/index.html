@@ -36,13 +36,45 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="TrenHeroes">
-  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="theme-color" content="#0B2A5B">
 
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
   <title>TrenHeroes</title>
   <link rel="manifest" href="manifest.json">
+  <script>
+    // "Install TrenHeroes" support for the app (see lib/core/install_web.dart).
+    window.__thDeferredPrompt = null;
+    window.addEventListener('beforeinstallprompt', function (e) {
+      e.preventDefault();
+      window.__thDeferredPrompt = e;
+    });
+    window.addEventListener('appinstalled', function () {
+      window.__thDeferredPrompt = null;
+      window.__thInstalled = true;
+    });
+    window.thInstallState = function () {
+      var standalone = window.matchMedia('(display-mode: standalone)').matches ||
+        window.navigator.standalone === true;
+      if (standalone || window.__thInstalled) return 'installed';
+      if (window.__thDeferredPrompt) return 'available';
+      var ua = window.navigator.userAgent;
+      var iOS = /iPhone|iPad|iPod/.test(ua) ||
+        (ua.indexOf('Macintosh') >= 0 && navigator.maxTouchPoints > 1);
+      if (iOS) return 'ios';
+      return 'none';
+    };
+    window.thInstall = async function () {
+      var p = window.__thDeferredPrompt;
+      if (!p) return false;
+      window.__thDeferredPrompt = null;
+      p.prompt();
+      var choice = await p.userChoice;
+      return choice.outcome === 'accepted';
+    };
+  </script>
 </head>
 <body>
   <!--

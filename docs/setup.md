@@ -37,7 +37,24 @@ server-side sign-in gate on the Spark plan.
 
 So even if someone outside Trenser got a Firebase login, they could see no data.
 
-## 3. Connect the code (developer, about 30 minutes)
+## 3. Shareable web link: https://trenheroes.web.app (5 minutes, once)
+
+GitHub publishes the app to Firebase Hosting (free on Spark) automatically:
+every pull request gets a preview link, and every merge to `main` updates
+https://trenheroes.web.app. It needs one key, added once:
+
+1. Firebase console → **Project settings → Service accounts** →
+   **Generate new private key** → **Generate key**. A `.json` file downloads.
+2. GitHub → repo **Settings → Secrets and variables → Actions** →
+   **New repository secret**. Name: `FIREBASE_SERVICE_ACCOUNT_TRENHEROES`.
+   Value: open the `.json` file in Notepad and paste all of it. **Add secret**.
+3. Delete the downloaded `.json` file. Never commit it or share it in chat.
+
+Share https://trenheroes.web.app with Trensians. On Android (Chrome) the app
+offers an **Install** button; on iPhone (Safari) it shows Share → **Add to Home
+Screen**. Installed, it opens full screen from its own icon like a normal app.
+
+## 4. Connect the native apps (developer, about 30 minutes)
 
 ```bash
 # Tools: Flutter SDK, Node.js 22, Java 21 (emulator), Firebase CLI, FlutterFire CLI
@@ -59,10 +76,8 @@ firebase deploy --only firestore      # rules + indexes, free on Spark
   then download `google-services.json` again.
 - **iOS**: add the `REVERSED_CLIENT_ID` from `GoogleService-Info.plist` as a URL
   scheme in `ios/Runner/Info.plist` (google_sign_in iOS setup).
-- **Web admin (optional)**: `cd app && flutter build web`, then
-  `cd ../firebase && firebase deploy --only hosting` (Hosting is free on Spark).
 
-## 4. Run and test
+## 5. Run and test
 
 ```bash
 cd app && flutter run                 # phone or simulator
