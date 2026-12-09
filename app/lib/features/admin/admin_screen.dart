@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/theme.dart';
 import 'attendance_sheet_screen.dart';
 import 'match_stats_screen.dart';
+import 'scorecard_import_screen.dart';
 
 class AdminScreen extends StatelessWidget {
   const AdminScreen({super.key});
@@ -25,8 +26,18 @@ class AdminScreen extends StatelessWidget {
         ),
         Card(
           child: ListTile(
+            leading: const Icon(Icons.upload_file, color: BrandColors.primary),
+            title: const Text('Upload scorecard'),
+            subtitle: const Text(
+                'PDF or copied text. Fills in every Trensian\'s figures for you to check.'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => open(const ScorecardImportScreen()),
+          ),
+        ),
+        Card(
+          child: ListTile(
             leading: const Icon(Icons.scoreboard, color: BrandColors.primary),
-            title: const Text('Enter match figures'),
+            title: const Text('Enter one player\'s figures'),
             subtitle: const Text(
                 'From the scorecard. Updates leaderboards and cheers.'),
             trailing: const Icon(Icons.chevron_right),

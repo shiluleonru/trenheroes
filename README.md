@@ -35,6 +35,6 @@ On the Blaze plan, Auth blocking functions add a fourth layer (see docs/setup.md
 - `cheers/{uid_milestone}`: milestone cheers (one per milestone), created when an admin saves figures.
 - `admins/{email}`: admins (captains), managed in the Firebase console.
 
-## CricHeroes
+## CricHeroes and scorecards
 
-CricHeroes has no public API. We store a link to each player's CricHeroes profile and captains enter match figures from scorecards. Never scrape CricHeroes.
+CricHeroes has no public API. We store a link to each player's CricHeroes profile. Captains upload a scorecard (PDF, or text copied from it) in **Admin → Upload scorecard**: the app reads batting, bowling and fielding figures, matches names to TrenHeroes profiles (full name, initials, or the player's "Name on scorecards"), and the captain reviews before saving. Opponents stay unmatched and are skipped. Never scrape CricHeroes. Screenshots/photos are not read (that needs OCR); use the PDF or copied text.

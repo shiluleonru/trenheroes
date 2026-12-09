@@ -79,6 +79,9 @@ test("players edit profile fields but never stats", async () => {
 
 test("only admins write stats, and nothing else on someone's profile", async () => {
   await assertSucceeds(updateDoc(doc(captain(), "users/arjun"), {stats: {runs: 112}}));
+  await assertSucceeds(updateDoc(doc(captain(), "users/arjun"), {scorecardName: "A Nair"}));
+  await assertSucceeds(updateDoc(doc(arjun(), "users/arjun"), {scorecardName: "Arjun N"}));
+  await assertFails(updateDoc(doc(outsider(), "users/arjun"), {scorecardName: "x"}));
   await assertFails(updateDoc(doc(captain(), "users/arjun"), {stats: {runs: 1}, name: "X"}));
   await assertFails(updateDoc(doc(arjun(), "users/arjun"), {stats: {runs: 999}}));
 });

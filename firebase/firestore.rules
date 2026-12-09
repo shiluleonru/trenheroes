@@ -46,11 +46,16 @@ service cloud.firestore {
         && request.resource.data.email == myEmail();
       allow update: if isMe(uid)
         && onlyChanges(['department', 'jersey', 'playingRole', 'battingStyle',
-                        'bowlingStyle', 'cricHeroesUrl', 'updatedAt'])
+                        'bowlingStyle', 'cricHeroesUrl', 'scorecardName', 'updatedAt'])
         && validCricHeroesUrl(request.resource.data);
+      // Admins write stats, and remember how a player's name appears on
+      // scorecards so the next upload matches automatically.
       allow update: if isAdmin()
-        && onlyChanges(['stats'])
-        && request.resource.data.stats is map;
+        && onlyChanges(['stats', 'scorecardName'])
+        && request.resource.data.stats is map
+        && (!('scorecardName' in request.resource.data)
+            || (request.resource.data.scorecardName is string
+                && request.resource.data.scorecardName.size() <= 60));
       allow delete: if false;
 
       // Push tokens: only the owner.
