@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/providers.dart';
 import '../../core/widgets.dart';
+import '../../data/models.dart';
+import '../admin/grounds_screen.dart';
 import 'practice_card.dart';
 
 class PracticeScreen extends ConsumerWidget {
@@ -40,7 +42,7 @@ class NewPracticeSheet extends ConsumerStatefulWidget {
 
 class _NewPracticeSheetState extends ConsumerState<NewPracticeSheet> {
   final _title = TextEditingController(text: 'Nets and fielding drills');
-  final _venue = TextEditingController(text: 'Office ground');
+  Ground? _ground;
   DateTime _when = _nextSaturdayMorning();
   bool _saving = false;
 
@@ -72,7 +74,8 @@ class _NewPracticeSheetState extends ConsumerState<NewPracticeSheet> {
     try {
       await ref.read(repositoryProvider).createPractice(
           title: _title.text.trim(),
-          venue: _venue.text.trim(),
+          venue: _ground?.name ?? '',
+          mapsUrl: _ground?.mapsUrl,
           startsAt: _when,
           createdBy: ref.read(authUserProvider).value!.uid);
       if (mounted) Navigator.of(context).pop();
@@ -81,6 +84,36 @@ class _NewPracticeSheetState extends ConsumerState<NewPracticeSheet> {
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  static const _addNew = '__add__';
+
+  Widget _groundPicker() {
+    final grounds = ref.watch(groundsProvider).value ?? const <Ground>[];
+    _ground ??= grounds.isEmpty ? null : grounds.first;
+    return DropdownButtonFormField<String>(
+      key: ValueKey(grounds.length),
+      initialValue: _ground?.id,
+      decoration: const InputDecoration(labelText: 'Where'),
+      items: [
+        for (final g in grounds) DropdownMenuItem(value: g.id, child: Text(g.name)),
+        const DropdownMenuItem(
+            value: _addNew,
+            child: Row(children: [
+              Icon(Icons.add_location_alt, size: 18),
+              SizedBox(width: 8),
+              Text('Add a ground…'),
+            ])),
+      ],
+      onChanged: (id) async {
+        if (id == _addNew) {
+          final g = await showAddGroundDialog(context, ref);
+          if (g != null) setState(() => _ground = g);
+          return;
+        }
+        setState(() => _ground = grounds.firstWhere((g) => g.id == id));
+      },
+    );
   }
 
   @override
@@ -93,9 +126,7 @@ class _NewPracticeSheetState extends ConsumerState<NewPracticeSheet> {
           TextField(
               controller: _title,
               decoration: const InputDecoration(labelText: 'What')),
-          TextField(
-              controller: _venue,
-              decoration: const InputDecoration(labelText: 'Where')),
+          _groundPicker(),
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.schedule),

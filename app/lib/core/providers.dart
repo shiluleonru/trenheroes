@@ -46,3 +46,6 @@ final leadersProvider = StreamProvider.family<List<PlayerProfile>, String>(
 
 final cheersProvider = StreamProvider<List<Cheer>>(
     (ref) => ref.watch(repositoryProvider).watchCheers());
+
+final groundsProvider = StreamProvider<List<Ground>>(
+    (ref) => ref.watch(repositoryProvider).watchGrounds());

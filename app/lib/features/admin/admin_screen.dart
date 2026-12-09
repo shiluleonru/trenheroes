@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme.dart';
 import 'attendance_sheet_screen.dart';
+import 'grounds_screen.dart';
 import 'match_stats_screen.dart';
 import 'scorecard_import_screen.dart';
 
@@ -15,6 +16,15 @@ class AdminScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Admin')),
       body: ListView(padding: const EdgeInsets.only(top: 8), children: [
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.place, color: BrandColors.primary),
+            title: const Text('Grounds'),
+            subtitle: const Text('Saved grounds with Google Maps links'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => open(const GroundsScreen()),
+          ),
+        ),
         Card(
           child: ListTile(
             leading: const Icon(Icons.fact_check, color: BrandColors.primary),

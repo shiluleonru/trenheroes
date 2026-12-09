@@ -29,6 +29,7 @@ class _WhosComingScreenState extends ConsumerState<WhosComingScreen> {
     final when = practiceDateFormat.format(widget.practice.startsAt);
     final names = noReply.map((p) => p.name).join(', ');
     final text = 'Practice $when at ${widget.practice.venue}. '
+        '${widget.practice.mapsUrl == null ? '' : 'Map: ${widget.practice.mapsUrl} '}'
         'Please RSVP in TrenHeroes.'
         '${names.isEmpty ? '' : ' Still waiting on: $names.'}';
     await Clipboard.setData(ClipboardData(text: text));
