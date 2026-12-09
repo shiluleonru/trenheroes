@@ -129,11 +129,15 @@ class Practice {
     required this.title,
     required this.venue,
     required this.startsAt,
+    this.mapsUrl,
     this.attended = const [],
     this.attendanceTaken = false,
   });
 
   final String id, title, venue;
+
+  /// Google Maps link of the ground, if one was saved.
+  final String? mapsUrl;
   final DateTime startsAt;
   final List<String> attended;
   final bool attendanceTaken;
@@ -144,9 +148,25 @@ class Practice {
       id: doc.id,
       title: _str(m['title']) ?? 'Practice',
       venue: _str(m['venue']) ?? '',
+      mapsUrl: _str(m['mapsUrl']),
       startsAt: _date(m['startsAt']),
       attended: List<String>.from(m['attended'] as List? ?? const []),
       attendanceTaken: m['attendanceTaken'] == true,
+    );
+  }
+}
+
+/// A cricket ground saved by an admin, with its Google Maps link.
+class Ground {
+  const Ground({required this.id, required this.name, required this.mapsUrl});
+  final String id, name, mapsUrl;
+
+  factory Ground.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
+    final m = doc.data() ?? const {};
+    return Ground(
+      id: doc.id,
+      name: _str(m['name']) ?? 'Ground',
+      mapsUrl: _str(m['mapsUrl']) ?? '',
     );
   }
 }

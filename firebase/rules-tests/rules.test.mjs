@@ -137,3 +137,13 @@ test("push tokens are private to their owner", async () => {
   await assertSucceeds(setDoc(doc(arjun(), "users/arjun/private/messaging"), {tokens: ["t"]}));
   await assertFails(getDoc(doc(captain(), "users/arjun/private/messaging")));
 });
+
+test("grounds: everyone reads, admins add Google Maps links only", async () => {
+  const ok = {name: "Office ground", mapsUrl: "https://maps.app.goo.gl/AbC123"};
+  await assertSucceeds(setDoc(doc(captain(), "grounds/g1"), ok));
+  await assertSucceeds(getDoc(doc(arjun(), "grounds/g1")));
+  await assertFails(getDoc(doc(outsider(), "grounds/g1")));
+  await assertFails(setDoc(doc(arjun(), "grounds/g2"), ok));
+  await assertFails(setDoc(doc(captain(), "grounds/g3"), {...ok, mapsUrl: "https://evil.io/maps"}));
+  await assertSucceeds(setDoc(doc(captain(), "grounds/g4"), {...ok, mapsUrl: "https://www.google.com/maps/place/Kochi"}));
+});

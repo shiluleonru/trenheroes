@@ -5,7 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/providers.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../../data/maps.dart';
 import '../../data/models.dart';
+import '../admin/grounds_screen.dart';
 import 'whos_coming_screen.dart';
 
 final practiceDateFormat = DateFormat('EEE, d MMM · h:mm a');
@@ -75,16 +77,24 @@ class PracticeCard extends ConsumerWidget {
                         child: const Text("Can't make it")),
               ),
             ]),
-            if (isAdmin)
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton.icon(
+            Row(children: [
+              if (practice.mapsUrl != null || practice.venue.isNotEmpty)
+                TextButton.icon(
+                  key: const Key('directions'),
+                  onPressed: () => openMaps(
+                      practice.mapsUrl ?? mapsSearchUrl(practice.venue)),
+                  icon: const Icon(Icons.directions),
+                  label: const Text('Directions'),
+                ),
+              const Spacer(),
+              if (isAdmin)
+                TextButton.icon(
                   onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                       builder: (_) => WhosComingScreen(practice: practice))),
                   icon: const Icon(Icons.groups),
                   label: const Text("Who's coming"),
                 ),
-              ),
+            ]),
           ],
         ),
       ),

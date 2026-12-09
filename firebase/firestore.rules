@@ -79,6 +79,18 @@ service cloud.firestore {
       }
     }
 
+    // Grounds with their Google Maps links, managed by admins.
+    match /grounds/{groundId} {
+      allow read: if isTrensian();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['name', 'mapsUrl', 'createdAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 80
+        && request.resource.data.mapsUrl.matches(
+             'https://(maps[.]app[.]goo[.]gl|goo[.]gl/maps|(www[.]|maps[.])?google[.](com|co[.]in))/.*');
+      allow delete: if isAdmin();
+    }
+
     // Per-match figures entered by captains from the scorecard.
     match /matchStats/{statId} {
       allow read: if isTrensian();

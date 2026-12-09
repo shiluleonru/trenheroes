@@ -94,18 +94,40 @@ class Repository {
   Future<void> createPractice({
     required String title,
     required String venue,
+    String? mapsUrl,
     required DateTime startsAt,
     required String createdBy,
   }) =>
       _practices.add({
         'title': title,
         'venue': venue,
+        'mapsUrl': mapsUrl,
         'startsAt': Timestamp.fromDate(startsAt),
         'createdBy': createdBy,
         'attended': <String>[],
         'attendanceTaken': false,
         'createdAt': FieldValue.serverTimestamp(),
       });
+
+  // ---- Grounds ----
+
+  Stream<List<Ground>> watchGrounds() => _db
+      .collection('grounds')
+      .orderBy('name')
+      .snapshots()
+      .map((q) => q.docs.map(Ground.fromDoc).toList());
+
+  Future<Ground> addGround(String name, String mapsUrl) async {
+    final ref = await _db.collection('grounds').add({
+      'name': name,
+      'mapsUrl': mapsUrl,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+    return Ground(id: ref.id, name: name, mapsUrl: mapsUrl);
+  }
+
+  Future<void> deleteGround(String id) =>
+      _db.collection('grounds').doc(id).delete();
 
   Future<void> deletePractice(String practiceId) =>
       _practices.doc(practiceId).delete();
