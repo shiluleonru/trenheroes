@@ -1,0 +1,101 @@
+rules_version = '2';
+
+// TrenHeroes: Trensians only. Every read and write requires a verified
+// @trenser.com Google account. Admin (captain) actions need the user's email
+// to be listed as a doc in `admins/{email}` (added in the Firebase console).
+// Works on the free Spark plan: no Cloud Functions or custom claims needed.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isTrensian() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email.lower().matches('[^@]+@trenser[.]com')
+        && request.auth.token.firebase.sign_in_provider == 'google.com';
+    }
+
+    function myEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    function isAdmin() {
+      return isTrensian()
+        && exists(/databases/$(database)/documents/admins/$(myEmail()));
+    }
+
+    function isMe(uid) {
+      return isTrensian() && request.auth.uid == uid;
+    }
+
+    function onlyChanges(fields) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
+    }
+
+    function validCricHeroesUrl(data) {
+      return !('cricHeroesUrl' in data)
+        || data.cricHeroesUrl == null
+        || data.cricHeroesUrl.matches('https://([a-z0-9-]+[.])*cricheroes[.](com|in)(/.*)?');
+    }
+
+    // Player profiles. Players edit their own details; only admins write
+    // `stats` (recalculated in the app when they enter match figures).
+    match /users/{uid} {
+      allow read: if isTrensian();
+      allow create: if isMe(uid)
+        && request.resource.data.keys().hasOnly(['name', 'email', 'photoUrl', 'createdAt'])
+        && request.resource.data.email == myEmail();
+      allow update: if isMe(uid)
+        && onlyChanges(['department', 'jersey', 'playingRole', 'battingStyle',
+                        'bowlingStyle', 'cricHeroesUrl', 'updatedAt'])
+        && validCricHeroesUrl(request.resource.data);
+      allow update: if isAdmin()
+        && onlyChanges(['stats'])
+        && request.resource.data.stats is map;
+      allow delete: if false;
+
+      // Push tokens: only the owner.
+      match /private/{doc} {
+        allow read, write: if isMe(uid);
+      }
+    }
+
+    // Practice calendar. Admins schedule and mark attendance.
+    match /practices/{practiceId} {
+      allow read: if isTrensian();
+      allow write: if isAdmin();
+
+      // Each player answers for themselves only.
+      match /rsvps/{uid} {
+        allow read: if isTrensian();
+        allow create, update: if isMe(uid)
+          && request.resource.data.keys().hasOnly(['status', 'updatedAt'])
+          && request.resource.data.status in ['going', 'cant'];
+        allow delete: if isMe(uid) || isAdmin();
+      }
+    }
+
+    // Per-match figures entered by captains from the scorecard.
+    match /matchStats/{statId} {
+      allow read: if isTrensian();
+      allow write: if isAdmin();
+    }
+
+    // Milestone cheers, created when an admin saves match figures.
+    // One doc per player milestone; never edited afterwards.
+    match /cheers/{cheerId} {
+      allow read: if isTrensian();
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['uid', 'playerName', 'title', 'detail', 'createdAt'])
+        && cheerId.matches(request.resource.data.uid + '_.+');
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+
+    // Admin list. Managed only in the Firebase console; each user may check
+    // whether they themselves are an admin.
+    match /admins/{email} {
+      allow get: if isTrensian() && email == myEmail();
+      allow list, write: if false;
+    }
+  }
+}

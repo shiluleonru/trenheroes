@@ -3,3 +3,9 @@ node_modules/
 build/
 .dart_tool/
 .env
+.env.*
+firebase/functions/lib/
+firebase/.firebase/
+*-debug.log
+firebase-debug.*.log
+firebase/public/
