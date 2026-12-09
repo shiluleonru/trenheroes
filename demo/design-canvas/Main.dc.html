@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TrenHeroes app</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1D5FD1}a:hover{color:#174BA8}
+button{font-family:inherit;cursor:pointer}
+input{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; background: #F4F6FA; font-family: Inter, system-ui, sans-serif; color: #0F1B33; overflow: hidden">
+
+<sc-if value="{{isLogin}}" hint-placeholder-val="{{ true }}">
+<div style="flex: 1; display: flex; flex-direction: column; justify-content: space-between; padding: 72px 28px 40px; background: #0B2A5B; color: #FFFFFF">
+<div style="display: flex; flex-direction: column; gap: 20px">
+<svg width="56" height="56" viewBox="0 0 56 56" fill="none" aria-hidden="true"><circle cx="28" cy="28" r="26" stroke="#F5B83D" stroke-width="3"/><path d="M10 22c8 4 28 4 36 0M10 34c8-4 28-4 36 0" stroke="#F5B83D" stroke-width="2.5" stroke-linecap="round"/></svg>
+<h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 44px; line-height: 1.05; letter-spacing: -0.5px">TrenHeroes</h1>
+<p style="margin: 0; font-size: 17px; line-height: 1.5; color: #C9D8F2">Practice, stats and cheers for every Trensian who plays cricket.</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 14px">
+<button onClick="{{signIn}}" style="height: 54px; border: 0; border-radius: 14px; background: #FFFFFF; color: #0B2A5B; font-size: 16px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 10px">
+<svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+Continue with Google</button>
+<p style="margin: 0; font-size: 13px; line-height: 1.5; color: #C9D8F2; text-align: center">Use your @trenser.com Google account. Other accounts are blocked.</p>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{showApp}}" hint-placeholder-val="{{ false }}">
+<div style="flex: 1; overflow-y: auto; display: flex; flex-direction: column">
+
+<div style="padding: 20px 20px 16px; background: #0B2A5B; color: #FFFFFF; display: flex; justify-content: space-between; align-items: center">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 12px; color: #C9D8F2; letter-spacing: 0.6px; text-transform: uppercase">{{eyebrow}}</span>
+<span style="font-family: 'Space Grotesk', sans-serif; font-size: 24px; font-weight: 700">{{heading}}</span>
+</div>
+<span style="width: 40px; height: 40px; border-radius: 20px; background: #F5B83D; color: #0B2A5B; font-weight: 700; display: flex; align-items: center; justify-content: center; font-size: 15px">AN</span>
+</div>
+
+<sc-if value="{{isHome}}" hint-placeholder-val="{{ false }}">
+<div style="padding: 16px; display: flex; flex-direction: column; gap: 14px">
+<div style="background: #FFFFFF; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 10px; border: 1px solid #DCE3EE">
+<span style="font-size: 12px; font-weight: 600; color: #1D5FD1; text-transform: uppercase; letter-spacing: 0.6px">Next practice</span>
+<span style="font-size: 18px; font-weight: 600">Saturday, 12 Dec · 6:30 AM</span>
+<span style="font-size: 14px; color: #4A5670">Office ground · nets and fielding drills</span>
+<div style="display: flex; gap: 8px">
+<button onClick="{{s1.going}}" style="flex: 1; height: 44px; border-radius: 12px; font-size: 14px; font-weight: 600; {{s1.goingStyle}}">I'm in</button>
+<button onClick="{{s1.notGoing}}" style="flex: 1; height: 44px; border-radius: 12px; font-size: 14px; font-weight: 600; {{s1.notStyle}}">Can't make it</button>
+</div>
+<span style="font-size: 13px; color: #4A5670">{{s1.countText}}</span>
+</div>
+<div style="background: #FFF6E0; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 6px; border: 1px solid #F2DDA6">
+<span style="font-size: 12px; font-weight: 600; color: #8A5A00; text-transform: uppercase; letter-spacing: 0.6px">Latest cheer</span>
+<span style="font-size: 17px; font-weight: 600">Rahul Menon hit his first 100</span>
+<span style="font-size: 14px; color: #5C4A1F">102 off 58 balls · Trenser League, 7 Dec</span>
+<button onClick="{{goCheers}}" style="border: 0; background: none; padding: 0; text-align: left; font-size: 14px; font-weight: 600; color: #8A5A00">See all cheers</button>
+</div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px">
+<div style="background: #FFFFFF; border-radius: 14px; padding: 12px; border: 1px solid #DCE3EE; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 22px; font-weight: 700">412</span><span style="font-size: 12px; color: #4A5670">My runs</span></div>
+<div style="background: #FFFFFF; border-radius: 14px; padding: 12px; border: 1px solid #DCE3EE; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 22px; font-weight: 700">9</span><span style="font-size: 12px; color: #4A5670">My wickets</span></div>
+<div style="background: #FFFFFF; border-radius: 14px; padding: 12px; border: 1px solid #DCE3EE; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 22px; font-weight: 700">86%</span><span style="font-size: 12px; color: #4A5670">Attendance</span></div>
+</div>
+<div style="background: #FFFFFF; border-radius: 16px; padding: 16px; border: 1px solid #DCE3EE; display: flex; justify-content: space-between; align-items: center">
+<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; color: #4A5670">Your batting rank</span><span style="font-size: 18px; font-weight: 600">#3 of 42 Trensians</span></div>
+<button onClick="{{goLeaders}}" style="border: 0; background: none; padding: 0; text-align: left; color: #1D5FD1; font-size: 14px; font-weight: 600">Leaderboard</button>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isPractice}}" hint-placeholder-val="{{ false }}">
+<div style="padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; gap: 6px; background: #E3E9F3; padding: 4px; border-radius: 12px">
+<sc-for list="{{pTabs}}" as="t" hint-placeholder-count="3">
+<button onClick="{{t.pick}}" style="flex: 1; height: 38px; border: 0; border-radius: 9px; font-size: 13px; font-weight: 600; {{t.style}}">{{t.label}}</button>
+</sc-for>
+</div>
+<sc-if value="{{showUpcoming}}" hint-placeholder-val="{{ true }}">
+<sc-for list="{{sessions}}" as="s" hint-placeholder-count="3">
+<div style="background: #FFFFFF; border-radius: 16px; padding: 14px; border: 1px solid #DCE3EE; display: flex; gap: 14px">
+<div style="width: 52px; flex: none; border-radius: 12px; background: #E7EFFC; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 6px 0"><span style="font-size: 12px; font-weight: 600; color: #1D5FD1">{{s.day}}</span><span style="font-size: 20px; font-weight: 700; color: #0B2A5B">{{s.date}}</span></div>
+<div style="flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0">
+<span style="font-size: 15px; font-weight: 600">{{s.title}}</span>
+<span style="font-size: 13px; color: #4A5670">{{s.time}} · {{s.place}}</span>
+<div style="display: flex; gap: 6px; align-items: center">
+<button onClick="{{s.going}}" style="height: 34px; padding: 0 12px; border-radius: 10px; font-size: 13px; font-weight: 600; {{s.goingStyle}}">Going</button>
+<button onClick="{{s.notGoing}}" style="height: 34px; padding: 0 12px; border-radius: 10px; font-size: 13px; font-weight: 600; {{s.notStyle}}">Can't</button>
+<span style="font-size: 12px; color: #4A5670">{{s.countText}}</span>
+</div>
+</div>
+</div>
+</sc-for>
+</sc-if>
+<sc-if value="{{showRsvp}}" hint-placeholder-val="{{ false }}">
+<div style="background: #FFFFFF; border-radius: 16px; padding: 14px 16px; border: 1px solid #DCE3EE; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px">
+<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 15px; font-weight: 600">Sat, 12 Dec · 6:30 AM</span><span style="font-size: 13px; color: #4A5670">Nets and fielding drills</span></div>
+<span style="height: 24px; padding: 0 10px; border-radius: 12px; background: #0B2A5B; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center">ADMIN</span>
+</div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+<div style="border-radius: 12px; background: #E7EFFC; padding: 10px; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 22px; font-weight: 700; color: #0B2A5B">{{rsvpGoing}}</span><span style="font-size: 12px; color: #4A5670">Going</span></div>
+<div style="border-radius: 12px; background: #FBE3E1; padding: 10px; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 22px; font-weight: 700; color: #9B1C1C">{{rsvpNo}}</span><span style="font-size: 12px; color: #4A5670">Can't come</span></div>
+<div style="border-radius: 12px; background: #F1F1F1; padding: 10px; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 22px; font-weight: 700; color: #3A3A3A">{{rsvpNone}}</span><span style="font-size: 12px; color: #4A5670">No reply</span></div>
+</div>
+</div>
+<sc-for list="{{rsvpGroups}}" as="g" hint-placeholder-count="3">
+<div style="background: #FFFFFF; border-radius: 16px; border: 1px solid #DCE3EE; overflow: hidden">
+<div style="padding: 10px 16px; font-size: 12px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; border-bottom: 1px solid #EEF2F8; {{g.headStyle}}">{{g.label}}</div>
+<sc-for list="{{g.people}}" as="p" hint-placeholder-count="3">
+<div style="height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; border-bottom: 1px solid #EEF2F8"><span style="font-size: 14px">{{p.name}}</span><span style="font-size: 12px; color: #4A5670">{{p.role}}</span></div>
+</sc-for>
+</div>
+</sc-for>
+<button onClick="{{remind}}" style="height: 46px; border-radius: 12px; font-size: 15px; font-weight: 600; {{remindStyle}}">{{remindLabel}}</button>
+</sc-if>
+<sc-if value="{{showSheet}}" hint-placeholder-val="{{ false }}">
+<div style="background: #FFFFFF; border-radius: 16px; border: 1px solid #DCE3EE; overflow-x: auto">
+<div style="display: flex; align-items: center; height: 44px; padding: 0 10px; border-bottom: 1px solid #DCE3EE; background: #F4F6FA; font-size: 11px; font-weight: 700; color: #4A5670">
+<span style="flex: 1; min-width: 78px">PLAYER</span>
+<sc-for list="{{sheetDates}}" as="d" hint-placeholder-count="5">
+<span style="width: 40px; flex: none; text-align: center; line-height: 1.2; white-space: pre-line; {{d.style}}">{{d.label}}</span>
+</sc-for>
+<span style="width: 40px; flex: none; text-align: right">%</span>
+</div>
+<sc-for list="{{sheetRows}}" as="r" hint-placeholder-count="8">
+<div style="display: flex; align-items: center; height: 46px; padding: 0 10px; border-bottom: 1px solid #EEF2F8">
+<span style="flex: 1; min-width: 78px; font-size: 13px; font-weight: 500">{{r.name}}</span>
+<sc-for list="{{r.cells}}" as="c" hint-placeholder-count="4">
+<span style="width: 40px; flex: none; display: flex; justify-content: center"><span style="width: 22px; height: 22px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; {{c.style}}">{{c.mark}}</span></span>
+</sc-for>
+<span style="width: 40px; flex: none; display: flex; justify-content: center"><button onClick="{{r.toggle}}" aria-label="Mark today" style="width: 30px; height: 30px; border-radius: 8px; padding: 0; font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center; {{r.todayStyle}}">{{r.todayMark}}</button></span>
+<span style="width: 40px; flex: none; text-align: right; font-size: 13px; font-weight: 700; {{r.pctStyle}}">{{r.pct}}</span>
+</div>
+</sc-for>
+<div style="display: flex; justify-content: space-between; align-items: center; padding: 12px 10px"><span style="font-size: 13px; color: #4A5670">Today</span><span style="font-size: 14px; font-weight: 700; color: #1D5FD1">{{presentText}}</span></div>
+</div>
+<p style="margin: 0; font-size: 13px; color: #4A5670; line-height: 1.5">Admins tap the Today column to mark who turned up. Percentages update at once and feed each player's profile.</p>
+</sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{isLeaders}}" hint-placeholder-val="{{ false }}">
+<div style="padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; gap: 6px; background: #E3E9F3; padding: 4px; border-radius: 12px">
+<sc-for list="{{lbTabs}}" as="t" hint-placeholder-count="3">
+<button onClick="{{t.pick}}" style="flex: 1; height: 38px; border: 0; border-radius: 9px; font-size: 14px; font-weight: 600; {{t.style}}">{{t.label}}</button>
+</sc-for>
+</div>
+<span style="font-size: 13px; color: #4A5670">Season 2026 · {{lbNote}}</span>
+<div style="background: #FFFFFF; border-radius: 16px; border: 1px solid #DCE3EE; overflow: hidden">
+<sc-for list="{{lbRows}}" as="r" hint-placeholder-count="6">
+<div style="height: 60px; display: flex; align-items: center; gap: 12px; padding: 0 16px; border-bottom: 1px solid #EEF2F8; {{r.rowStyle}}">
+<span style="width: 28px; height: 28px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; {{r.rankStyle}}">{{r.rank}}</span>
+<div style="flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0"><span style="font-size: 15px; font-weight: 600">{{r.name}}</span><span style="font-size: 12px; color: #4A5670">{{r.sub}}</span></div>
+<span style="font-size: 20px; font-weight: 700; color: #0B2A5B">{{r.value}}</span>
+</div>
+</sc-for>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isCheers}}" hint-placeholder-val="{{ false }}">
+<div style="padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<sc-for list="{{cheers}}" as="c" hint-placeholder-count="4">
+<div style="background: #FFFFFF; border-radius: 16px; padding: 16px; border: 1px solid #DCE3EE; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: center; gap: 10px">
+<span style="height: 26px; padding: 0 10px; border-radius: 13px; background: #FFF1CC; color: #7A4F00; font-size: 12px; font-weight: 700; display: flex; align-items: center">{{c.badge}}</span>
+<span style="font-size: 12px; color: #4A5670">{{c.when}}</span>
+</div>
+<span style="font-size: 17px; font-weight: 600">{{c.title}}</span>
+<span style="font-size: 14px; color: #4A5670">{{c.detail}}</span>
+<button onClick="{{c.cheer}}" style="align-self: flex-start; height: 40px; padding: 0 16px; border-radius: 12px; font-size: 14px; font-weight: 600; {{c.btnStyle}}">{{c.btnLabel}}</button>
+</div>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{isProfile}}" hint-placeholder-val="{{ false }}">
+<div style="padding: 16px; display: flex; flex-direction: column; gap: 14px">
+<div style="background: #FFFFFF; border-radius: 16px; padding: 16px; border: 1px solid #DCE3EE; display: flex; gap: 14px; align-items: center">
+<span style="width: 64px; height: 64px; border-radius: 32px; background: #0B2A5B; color: #F5B83D; font-family: 'Space Grotesk', sans-serif; font-size: 24px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex: none">AN</span>
+<div style="display: flex; flex-direction: column; gap: 3px"><span style="font-size: 19px; font-weight: 700">Arjun Nair</span><span style="font-size: 13px; color: #4A5670">All-rounder · Right-hand bat · Off spin</span><span style="font-size: 13px; color: #4A5670">Engineering · Jersey 18</span></div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
+<sc-for list="{{stats}}" as="st" hint-placeholder-count="8">
+<div style="background: #FFFFFF; border-radius: 12px; padding: 10px 8px; border: 1px solid #DCE3EE; display: flex; flex-direction: column; gap: 2px; align-items: center"><span style="font-size: 18px; font-weight: 700">{{st.v}}</span><span style="font-size: 11px; color: #4A5670">{{st.k}}</span></div>
+</sc-for>
+</div>
+<div style="background: #FFFFFF; border-radius: 16px; padding: 16px; border: 1px solid #DCE3EE; display: flex; flex-direction: column; gap: 10px">
+<span style="font-size: 15px; font-weight: 600">CricHeroes profile</span>
+<sc-if value="{{notLinked}}" hint-placeholder-val="{{ true }}">
+<span style="font-size: 13px; color: #4A5670; line-height: 1.5">Paste your CricHeroes profile link so teammates can open it from TrenHeroes.</span>
+<label for="chlink" style="font-size: 12px; font-weight: 600; color: #4A5670">Profile link</label>
+<input id="chlink" value="{{chUrl}}" onChange="{{onCh}}" placeholder="https://cricheroes.com/player-profile/..." style="height: 44px; border: 1px solid #B8C4D9; border-radius: 10px; padding: 0 12px; font-size: 14px; color: #0F1B33"/>
+<button onClick="{{link}}" style="height: 44px; border: 0; border-radius: 12px; background: #1D5FD1; color: #FFFFFF; font-size: 15px; font-weight: 600">Link CricHeroes</button>
+</sc-if>
+<sc-if value="{{linked}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; align-items: center; gap: 8px"><span style="width: 10px; height: 10px; border-radius: 5px; background: #1F9D55"></span><span style="font-size: 14px; font-weight: 600; color: #1D5FD1">Linked</span></div>
+<span style="font-size: 13px; color: #4A5670; line-height: 1.5; word-break: break-all">{{chShown}}</span>
+<span style="font-size: 12px; color: #4A5670; line-height: 1.5">Automatic match import comes once CricHeroes grants access.</span>
+<button onClick="{{unlink}}" style="height: 40px; border: 1px solid #B8C4D9; border-radius: 12px; background: #FFFFFF; color: #0F1B33; font-size: 14px; font-weight: 600">Unlink</button>
+</sc-if>
+</div>
+<button onClick="{{signOut}}" style="height: 44px; border: 1px solid #B8C4D9; border-radius: 12px; background: transparent; color: #4A5670; font-size: 14px; font-weight: 600">Sign out</button>
+</div>
+</sc-if>
+
+</div>
+<nav style="height: 72px; flex: none; background: #FFFFFF; border-top: 1px solid #DCE3EE; display: flex; padding: 0 6px">
+<sc-for list="{{nav}}" as="n" hint-placeholder-count="5">
+<button onClick="{{n.go}}" aria-label="{{n.label}}" style="flex: 1; border: 0; background: transparent; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 11px; font-weight: 600; {{n.style}}">
+<span style="width: 26px; height: 4px; border-radius: 2px; {{n.barStyle}}"></span>
+{{n.label}}</button>
+</sc-for>
+</nav>
+</sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = {
+      screen: 'login', practiceMode: 'up', lbTab: 'bat', reminded: false,
+      rsvp: { s1: 'going', s2: '', s3: '' },
+      present: { p1: true, p2: true, p3: false, p4: true, p5: false, p6: true, p7: true, p8: false },
+      cheered: {}, linked: false, chUrl: ''
+    };
+  }
+  renderVals() {
+    const st = this.state;
+    const go = (screen) => () => this.setState({ screen });
+    const on = 'border: 0; background: #1D5FD1; color: #FFFFFF;';
+    const off = 'border: 1px solid #B8C4D9; background: #FFFFFF; color: #0F1B33;';
+    const no = 'border: 0; background: #FBE3E1; color: #9B1C1C;';
+    const baseGoing = { s1: 0, s2: 5, s3: 4 };
+    const sessionsRaw = [
+      { id: 's1', day: 'SAT', date: '12', title: 'Nets and fielding drills', time: '6:30 AM', place: 'Office ground' },
+      { id: 's2', day: 'WED', date: '16', title: 'Bowling session', time: '6:30 AM', place: 'Office ground' },
+      { id: 's3', day: 'SAT', date: '19', title: 'Practice match', time: '7:00 AM', place: 'Office ground' }
+    ];
+    const sessions = sessionsRaw.map((s) => {
+      const r = st.rsvp[s.id];
+      const n = (s.id === 's1' ? 4 : baseGoing[s.id]) + (r === 'going' ? 1 : 0);
+      return Object.assign({}, s, {
+        going: () => this.setState({ rsvp: Object.assign({}, st.rsvp, { [s.id]: 'going' }) }),
+        notGoing: () => this.setState({ rsvp: Object.assign({}, st.rsvp, { [s.id]: 'no' }) }),
+        goingStyle: r === 'going' ? on : off,
+        notStyle: r === 'no' ? no : off,
+        countText: n + ' going'
+      });
+    });
+    const rosterRaw = [
+      ['p1', 'Arjun Nair', 'All-rounder'], ['p2', 'Rahul Menon', 'Batter'], ['p3', 'Anjali Thomas', 'Bowler'],
+      ['p4', 'Vivek Pillai', 'Wicketkeeper'], ['p5', 'Karthik Das', 'Bowler'], ['p6', 'Nikhil Varma', 'Batter'],
+      ['p7', 'Joel Mathew', 'All-rounder'], ['p8', 'Sreejith K', 'Bowler']
+    ];
+    const others = { p2: 'going', p3: 'going', p4: 'no', p5: 'going', p6: '', p7: 'going', p8: '' };
+    const myR = st.rsvp.s1 === 'going' ? 'going' : (st.rsvp.s1 === 'no' ? 'no' : '');
+    const rsvpOf = (id) => id === 'p1' ? myR : others[id];
+    const people = rosterRaw.map(([id, name, role]) => ({ id, name, role, r: rsvpOf(id) }));
+    const grp = (k) => people.filter((x) => x.r === k).map((x) => ({ name: x.name, role: x.role }));
+    const gGoing = grp('going'), gNo = grp('no'), gNone = grp('');
+    const rsvpGroups = [
+      { label: 'Going · ' + gGoing.length, people: gGoing, headStyle: 'color: #1D5FD1; background: #E7EFFC;' },
+      { label: "Can't come · " + gNo.length, people: gNo, headStyle: 'color: #9B1C1C; background: #FDF1F0;' },
+      { label: 'No reply yet · ' + gNone.length, people: gNone, headStyle: 'color: #3A3A3A; background: #F5F5F5;' }
+    ].filter((g) => g.people.length);
+    const hist = { p1: [1, 1, 0, 1], p2: [1, 1, 1, 1], p3: [1, 1, 1, 1], p4: [0, 1, 1, 0], p5: [1, 0, 0, 1], p6: [1, 1, 0, 1], p7: [0, 1, 1, 1], p8: [0, 0, 1, 0] };
+    const shortName = (n) => { const w = n.split(' '); return w[0] + ' ' + w[w.length - 1].charAt(0) + '.'; };
+    const yes = 'background: #1D5FD1; color: #FFFFFF;', nope = 'background: #EEF2F8; color: #8D9BB5;';
+    const sheetRows = rosterRaw.map(([id, name]) => {
+      const here = !!st.present[id];
+      const h = hist[id];
+      const total = h.filter((v) => v).length + (here ? 1 : 0);
+      const pct = Math.round(total / 5 * 100);
+      return { name: shortName(name),
+        cells: h.map((v) => ({ mark: v ? '✓' : '–', style: v ? yes : nope })),
+        todayMark: here ? '✓' : '',
+        todayStyle: here ? 'border: 0; background: #1D5FD1; color: #FFFFFF;' : 'border: 1.5px dashed #8D9BB5; background: #FFFFFF; color: #1D5FD1;',
+        pct: pct + '%', pctStyle: pct >= 75 ? 'color: #1D5FD1;' : (pct < 50 ? 'color: #9B1C1C;' : 'color: #0F1B33;'),
+        toggle: () => this.setState({ present: Object.assign({}, st.present, { [id]: !here }) }) };
+    });
+    const presentCount = rosterRaw.filter(([id]) => st.present[id]).length;
+    const sheetDates = [['25\nNov', ''], ['28\nNov', ''], ['2\nDec', ''], ['5\nDec', ''], ['Today', 'color: #1D5FD1;']].map(([label, style]) => ({ label, style }));
+    const pTabs = [['up', 'Upcoming'], ['rsvp', "Who's coming"], ['sheet', 'Attendance']].map(([id, label]) => ({ label,
+      pick: () => this.setState({ practiceMode: id }),
+      style: st.practiceMode === id ? 'background: #FFFFFF; color: #0B2A5B; box-shadow: 0 1px 2px rgba(0,0,0,0.08);' : 'background: transparent; color: #4A5670;' }));
+    const boards = {
+      bat: { note: 'ranked by runs', rows: [
+        ['Rahul Menon', '7 inns · avg 54.2 · SR 148', '379'], ['Nikhil Varma', '8 inns · avg 41.0 · SR 131', '328'],
+        ['Arjun Nair', '8 inns · avg 34.3 · SR 126', '274'], ['Vivek Pillai', '6 inns · avg 30.5 · SR 118', '183'],
+        ['Joel Mathew', '7 inns · avg 22.8 · SR 122', '160'] ] },
+      bowl: { note: 'ranked by wickets', rows: [
+        ['Anjali Thomas', '24 overs · econ 5.8 · best 4/18', '14'], ['Karthik Das', '22 overs · econ 6.4 · best 5/22', '12'],
+        ['Arjun Nair', '18 overs · econ 6.9 · best 3/25', '9'], ['Sreejith K', '15 overs · econ 7.2 · best 2/14', '7'],
+        ['Joel Mathew', '12 overs · econ 7.8 · best 2/20', '5'] ] },
+      field: { note: 'catches + run-outs + stumpings', rows: [
+        ['Vivek Pillai', '6 catches · 5 stumpings', '11'], ['Joel Mathew', '7 catches · 2 run-outs', '9'],
+        ['Arjun Nair', '5 catches · 2 run-outs', '7'], ['Nikhil Varma', '5 catches', '5'],
+        ['Rahul Menon', '3 catches · 1 run-out', '4'] ] }
+    };
+    const b = boards[st.lbTab];
+    const lbRows = b.rows.map((r, i) => ({ rank: i + 1, name: r[0], sub: r[1], value: r[2],
+      rankStyle: i === 0 ? 'background: #F5B83D; color: #3D2A00;' : 'background: #E7EFFC; color: #0B2A5B;',
+      rowStyle: r[0] === 'Arjun Nair' ? 'background: #EEF4FE;' : '' }));
+    const lbTabs = [['bat', 'Batting'], ['bowl', 'Bowling'], ['field', 'Fielding']].map(([id, label]) => ({ label,
+      pick: () => this.setState({ lbTab: id }),
+      style: st.lbTab === id ? 'background: #FFFFFF; color: #0B2A5B; box-shadow: 0 1px 2px rgba(0,0,0,0.08);' : 'background: transparent; color: #4A5670;' }));
+    const cheersRaw = [
+      ['c1', 'First 100', '7 Dec', 'Rahul Menon hit his first 100', '102 off 58 balls in the Trenser League final', 23],
+      ['c2', '5-wicket haul', '30 Nov', 'Karthik Das took 5 for 22', 'Best bowling figures of the season', 18],
+      ['c3', '25 practices', '28 Nov', 'Anjali Thomas reached 25 practice sessions', 'Most consistent attendance this year', 12],
+      ['c4', '1,000 runs', '15 Nov', 'Nikhil Varma passed 1,000 career runs', 'The first Trensian to get there', 31]
+    ];
+    const cheers = cheersRaw.map(([id, badge, when, title, detail, n]) => {
+      const done = !!st.cheered[id];
+      return { badge, when, title, detail,
+        btnLabel: (done ? 'Cheered · ' : 'Cheer · ') + (n + (done ? 1 : 0)),
+        btnStyle: done ? 'border: 0; background: #F5B83D; color: #3D2A00;' : 'border: 1px solid #E2C27A; background: #FFFFFF; color: #7A4F00;',
+        cheer: () => this.setState({ cheered: Object.assign({}, st.cheered, { [id]: !done }) }) };
+    });
+    const titles = { home: ['Good evening', 'Hi, Arjun'], practice: ['Practice', 'Calendar'], leaders: ['Leaderboards', 'Top Trensians'], cheers: ['Milestones', 'Cheers'], profile: ['My profile', 'Player card'] };
+    const navRaw = [['home', 'Home'], ['practice', 'Practice'], ['leaders', 'Leaders'], ['cheers', 'Cheers'], ['profile', 'Profile']];
+    const nav = navRaw.map(([id, label]) => ({ label, go: go(id),
+      style: st.screen === id ? 'color: #1D5FD1;' : 'color: #5A6680;',
+      barStyle: st.screen === id ? 'background: #1D5FD1;' : 'background: transparent;' }));
+    const t = titles[st.screen] || ['', ''];
+    const link = (e) => { if (e && e.preventDefault) e.preventDefault(); return null; };
+    return {
+      isLogin: st.screen === 'login', showApp: st.screen !== 'login',
+      isHome: st.screen === 'home', isPractice: st.screen === 'practice', isLeaders: st.screen === 'leaders',
+      isCheers: st.screen === 'cheers', isProfile: st.screen === 'profile',
+      eyebrow: t[0], heading: t[1],
+      signIn: go('home'), signOut: () => this.setState({ screen: 'login' }),
+      goCheers: (e) => { link(e); this.setState({ screen: 'cheers' }); },
+      goLeaders: (e) => { link(e); this.setState({ screen: 'leaders' }); },
+      s1: sessions[0], sessions,
+      showUpcoming: st.practiceMode === 'up', showRsvp: st.practiceMode === 'rsvp', showSheet: st.practiceMode === 'sheet',
+      pTabs, rsvpGroups, rsvpGoing: gGoing.length, rsvpNo: gNo.length, rsvpNone: gNone.length,
+      remind: () => this.setState({ reminded: true }),
+      remindLabel: st.reminded ? 'Reminder sent to ' + gNone.length + ' players' : 'Remind the ' + gNone.length + ' who have not replied',
+      remindStyle: st.reminded ? 'border: 1px solid #B8C4D9; background: #FFFFFF; color: #4A5670;' : 'border: 0; background: #1D5FD1; color: #FFFFFF;',
+      sheetRows, sheetDates, presentText: presentCount + ' of ' + rosterRaw.length + ' present',
+      lbTabs, lbRows, lbNote: b.note,
+      cheers,
+      stats: [{ k: 'Matches', v: '12' }, { k: 'Runs', v: '412' }, { k: 'Average', v: '34.3' }, { k: 'Strike rate', v: '126' },
+        { k: 'Wickets', v: '9' }, { k: 'Economy', v: '6.9' }, { k: 'Catches', v: '5' }, { k: 'Attendance', v: '86%' }],
+      notLinked: !st.linked, linked: st.linked,
+      chUrl: st.chUrl, chShown: st.chUrl || 'cricheroes.com/player-profile/…/arjun-nair',
+      onCh: (e) => this.setState({ chUrl: e.target.value }),
+      link: () => this.setState({ linked: true }), unlink: () => this.setState({ linked: false }),
+      nav
+    };
+  }
+}
+</script>
+</body>
+</html>
