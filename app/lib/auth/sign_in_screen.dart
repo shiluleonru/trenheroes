@@ -5,7 +5,6 @@ import '../core/install_banner.dart';
 import '../core/providers.dart';
 import '../core/theme.dart';
 import 'auth_service.dart';
-import 'domain.dart';
 
 class SignInScreen extends ConsumerStatefulWidget {
   const SignInScreen({super.key});
@@ -51,22 +50,29 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                 const Spacer(),
                 const Icon(Icons.sports_cricket, size: 72, color: Colors.white),
                 const SizedBox(height: 16),
-                const Text('TrenHeroes',
-                    style: TextStyle(
-                        fontSize: 34,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white)),
+                const Text(
+                  'TrenHeroes',
+                  style: TextStyle(
+                    fontSize: 34,
+                    fontWeight: FontWeight.w800,
+                    color: Colors.white,
+                  ),
+                ),
                 const SizedBox(height: 8),
-                const Text('Cricket for Trensians',
-                    style: TextStyle(fontSize: 16, color: Colors.white70)),
+                const Text(
+                  'Cricket for Trensians',
+                  style: TextStyle(fontSize: 16, color: Colors.white70),
+                ),
                 const Spacer(),
                 if (_error != null)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 16),
-                    child: Text(_error!,
-                        key: const Key('signInError'),
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(color: Colors.white)),
+                    child: Text(
+                      _error!,
+                      key: const Key('signInError'),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.white),
+                    ),
                   ),
                 SizedBox(
                   width: double.infinity,
@@ -81,14 +87,19 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                         ? const SizedBox(
                             width: 18,
                             height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2))
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
                         : const Icon(Icons.login),
                     label: const Text('Sign in with Google'),
                   ),
                 ),
                 const SizedBox(height: 12),
-                const Text('Use your @$allowedDomain account',
-                    style: TextStyle(color: Colors.white70)),
+                const Text(
+                  'Use your personal Google account. No Trenser login '
+                  'needed. A captain approves your email once.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.white70),
+                ),
                 const SizedBox(height: 16),
                 const InstallBanner(onDark: true),
               ],

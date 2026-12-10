@@ -6,7 +6,7 @@ listed at the end under "Moving to Blaze".
 
 ## 1. Firebase console (Shilu, about 15 minutes)
 
-Use your **@trenser.com** Google account at https://console.firebase.google.com/.
+Use the Google account that owns the project at https://console.firebase.google.com/.
 
 1. **Create project**, e.g. `trenheroes`. Google Analytics: off. Note the project ID.
 2. **Build → Authentication → Get started → Sign-in method**: enable **Google**
@@ -19,23 +19,28 @@ Use your **@trenser.com** Google account at https://console.firebase.google.com/
    console insists on one. More admins later: add more docs here.
 5. **Project settings → Users and permissions**: add the developer(s) as Editor.
 
-## 2. Google Workspace (Trenser IT)
+## 2. Google sign-in for personal accounts
 
-In the Google Cloud console for the same project
-(https://console.cloud.google.com/apis/credentials/consent), set the OAuth consent
-screen **User type: Internal**. Google then refuses sign-in from any account
-outside the trenser.com Workspace, before Firebase is reached. This is the
-server-side sign-in gate on the Spark plan.
+Players use personal Google accounts, so the OAuth consent screen must accept
+any Google account. In https://console.cloud.google.com/auth/audience (project
+`trenheroes`): **User type = External** and **Publishing status = In
+production**. If it says Internal or Testing, Gmail accounts are refused.
+The app only asks for name, email and photo, so Google needs no review.
+
+To be an admin with a personal account, add another `admins` document whose ID
+is that Gmail address in lowercase.
 
 ## How Trensians-only access works on Spark
 
-1. Google consent screen is Internal (step 2): non-Trenser accounts can't sign in.
-2. The app asks Google for trenser.com accounts and signs out anything else.
-3. **Firestore rules** (`firebase/firestore.rules`) refuse every read and write unless
-   the token is a verified `@trenser.com` Google account. Admin actions need the
-   email in `admins/`. Tested in `firebase/rules-tests`.
+1. Anyone can sign in with Google, but a new account only sees "Waiting for
+   approval" and files a request in `accessRequests/`.
+2. Admins approve in **Admin → Player access** (badge on the Admin tab), which
+   adds the email to `members/`.
+3. **Firestore rules** (`firebase/firestore.rules`) refuse every read and write
+   unless the token is a verified Google account in `members/` or `admins/`
+   (or, for now, an `@trenser.com` account). Tested in `firebase/rules-tests`.
 
-So even if someone outside Trenser got a Firebase login, they could see no data.
+So someone who isn't approved can see no data at all.
 
 ## 3. Shareable web link: https://trenheroes.web.app (5 minutes, once)
 

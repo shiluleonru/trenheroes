@@ -1,17 +1,28 @@
 rules_version = '2';
 
-// TrenHeroes: Trensians only. Every read and write requires a verified
-// @trenser.com Google account. Admin (captain) actions need the user's email
-// to be listed as a doc in `admins/{email}` (added in the Firebase console).
+// TrenHeroes: Trensians only. Players sign in with a personal Google account
+// (no Trenser credentials needed). A new account files a request in
+// `accessRequests/{email}`; an admin approves it in the app, which adds the
+// email to `members/{email}`. Only members get in. Admin (captain)
+// actions need the email as a doc in `admins/{email}` (Firebase console).
+// @trenser.com Google accounts still work while everyone switches over.
 // Works on the free Spark plan: no Cloud Functions or custom claims needed.
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function isTrensian() {
+    // A verified Google account, approved or not.
+    function isSignedIn() {
       return request.auth != null
         && request.auth.token.email_verified == true
-        && request.auth.token.email.lower().matches('[^@]+@trenser[.]com')
+        && request.auth.token.email is string
         && request.auth.token.firebase.sign_in_provider == 'google.com';
+    }
+
+    function isTrensian() {
+      return isSignedIn()
+        && (myEmail().matches('[^@]+@trenser[.]com')
+            || exists(/databases/$(database)/documents/members/$(myEmail()))
+            || exists(/databases/$(database)/documents/admins/$(myEmail())));
     }
 
     function myEmail() {
@@ -108,10 +119,45 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Approved players, by lowercase email. Admins approve requests (or add
+    // an email directly) in the app; anyone signed in may check themselves.
+    match /members/{email} {
+      allow get: if isSignedIn() && email == myEmail();
+      allow get, list: if isAdmin();
+      allow create, update: if isAdmin()
+        && email.matches('[^@ A-Z]+@[^@ A-Z]+[.][a-z]+')
+        && request.resource.data.keys().hasOnly(['name', 'addedBy', 'addedAt'])
+        && (!('name' in request.resource.data)
+            || (request.resource.data.name is string
+                && request.resource.data.name.size() <= 60))
+        && request.resource.data.addedBy == myEmail();
+      allow delete: if isAdmin();
+    }
+
+    // Sign-up requests from accounts not yet approved. One per email; the
+    // requester can only create it as pending. Admins approve (add to
+    // members/ and delete the request) or reject (status 'rejected').
+    match /accessRequests/{email} {
+      allow get: if (isSignedIn() && email == myEmail()) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if isSignedIn()
+        && email == myEmail()
+        && request.resource.data.keys().hasOnly(['name', 'uid', 'photoUrl', 'status', 'requestedAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 80
+        && request.resource.data.requestedAt == request.time;
+      allow update: if isAdmin()
+        && onlyChanges(['status'])
+        && request.resource.data.status == 'rejected';
+      allow delete: if isAdmin();
+    }
+
     // Admin list. Managed only in the Firebase console; each user may check
     // whether they themselves are an admin.
     match /admins/{email} {
-      allow get: if isTrensian() && email == myEmail();
+      allow get: if isSignedIn() && email == myEmail();
       allow list, write: if false;
     }
   }

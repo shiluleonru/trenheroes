@@ -29,25 +29,24 @@ class PlayerStats {
 
   int get dismissals => catches + runOuts + stumpings;
 
-  double? get strikeRate =>
-      ballsFaced == 0 ? null : runs * 100 / ballsFaced;
+  double? get strikeRate => ballsFaced == 0 ? null : runs * 100 / ballsFaced;
 
   Map<String, int> toMap() => {
-        'matches': matches,
-        'runs': runs,
-        'ballsFaced': ballsFaced,
-        'highScore': highScore,
-        'fifties': fifties,
-        'hundreds': hundreds,
-        'wickets': wickets,
-        'runsConceded': runsConceded,
-        'bestWickets': bestWickets,
-        'fiveWicketHauls': fiveWicketHauls,
-        'catches': catches,
-        'runOuts': runOuts,
-        'stumpings': stumpings,
-        'dismissals': dismissals,
-      };
+    'matches': matches,
+    'runs': runs,
+    'ballsFaced': ballsFaced,
+    'highScore': highScore,
+    'fifties': fifties,
+    'hundreds': hundreds,
+    'wickets': wickets,
+    'runsConceded': runsConceded,
+    'bestWickets': bestWickets,
+    'fiveWicketHauls': fiveWicketHauls,
+    'catches': catches,
+    'runOuts': runOuts,
+    'stumpings': stumpings,
+    'dismissals': dismissals,
+  };
 
   factory PlayerStats.fromMap(Map<String, dynamic>? m) {
     if (m == null) return const PlayerStats();
@@ -98,9 +97,8 @@ class PlayerProfile {
     return parts.take(2).map((p) => p[0].toUpperCase()).join();
   }
 
-  String get roleLine => [playingRole, battingStyle, bowlingStyle]
-      .whereType<String>()
-      .join(' · ');
+  String get roleLine =>
+      [playingRole, battingStyle, bowlingStyle].whereType<String>().join(' · ');
 
   factory PlayerProfile.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
     final m = doc.data() ?? const {};
@@ -171,6 +169,43 @@ class Ground {
   }
 }
 
+/// An email on the approved list (`members/{email}`).
+class Member {
+  const Member({required this.email, this.name});
+  final String email;
+  final String? name;
+
+  factory Member.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) =>
+      Member(email: doc.id, name: _str((doc.data() ?? const {})['name']));
+}
+
+/// Someone who signed in but isn't approved yet (`accessRequests/{email}`).
+class AccessRequest {
+  const AccessRequest({
+    required this.email,
+    required this.name,
+    this.photoUrl,
+    required this.rejected,
+    this.requestedAt,
+  });
+  final String email, name;
+  final String? photoUrl;
+  final bool rejected;
+  final DateTime? requestedAt;
+
+  factory AccessRequest.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
+    final m = doc.data() ?? const {};
+    final at = m['requestedAt'];
+    return AccessRequest(
+      email: doc.id,
+      name: _str(m['name']) ?? doc.id,
+      photoUrl: _str(m['photoUrl']),
+      rejected: m['status'] == 'rejected',
+      requestedAt: at is Timestamp ? at.toDate() : null,
+    );
+  }
+}
+
 class Cheer {
   const Cheer({
     required this.id,
@@ -221,34 +256,34 @@ class MatchStatEntry {
   final bool notOut;
 
   factory MatchStatEntry.fromMap(Map<String, dynamic> m) => MatchStatEntry(
-        uid: _str(m['uid']) ?? '',
-        matchName: _str(m['matchName']) ?? '',
-        playedOn: _date(m['playedOn']),
-        runs: _int(m['runs']),
-        balls: _int(m['balls']),
-        notOut: m['notOut'] == true,
-        wickets: _int(m['wickets']),
-        runsConceded: _int(m['runsConceded']),
-        overs: (m['overs'] as num?)?.toDouble() ?? 0,
-        catches: _int(m['catches']),
-        runOuts: _int(m['runOuts']),
-        stumpings: _int(m['stumpings']),
-      );
+    uid: _str(m['uid']) ?? '',
+    matchName: _str(m['matchName']) ?? '',
+    playedOn: _date(m['playedOn']),
+    runs: _int(m['runs']),
+    balls: _int(m['balls']),
+    notOut: m['notOut'] == true,
+    wickets: _int(m['wickets']),
+    runsConceded: _int(m['runsConceded']),
+    overs: (m['overs'] as num?)?.toDouble() ?? 0,
+    catches: _int(m['catches']),
+    runOuts: _int(m['runOuts']),
+    stumpings: _int(m['stumpings']),
+  );
 
   Map<String, dynamic> toMap() => {
-        'uid': uid,
-        'matchName': matchName,
-        'playedOn': Timestamp.fromDate(playedOn),
-        'runs': runs,
-        'balls': balls,
-        'notOut': notOut,
-        'wickets': wickets,
-        'runsConceded': runsConceded,
-        'overs': overs,
-        'catches': catches,
-        'runOuts': runOuts,
-        'stumpings': stumpings,
-      };
+    'uid': uid,
+    'matchName': matchName,
+    'playedOn': Timestamp.fromDate(playedOn),
+    'runs': runs,
+    'balls': balls,
+    'notOut': notOut,
+    'wickets': wickets,
+    'runsConceded': runsConceded,
+    'overs': overs,
+    'catches': catches,
+    'runOuts': runOuts,
+    'stumpings': stumpings,
+  };
 }
 
 /// Attendance percentage for [uid] across practices where attendance was taken.

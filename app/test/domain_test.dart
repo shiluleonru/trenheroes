@@ -22,4 +22,20 @@ void main() {
       expect(isTrenserEmail(email), isFalse, reason: '$email');
     }
   });
+
+  test('normalizes approved-list emails', () {
+    expect(normalizeEmail(' Ravi.K@Gmail.com '), 'ravi.k@gmail.com');
+    expect(normalizeEmail('arjun.nair@trenser.com'), 'arjun.nair@trenser.com');
+    for (final bad in [
+      null,
+      '',
+      'ravi',
+      'ravi@gmail',
+      '@gmail.com',
+      'a b@gmail.com',
+      'a@@gmail.com',
+    ]) {
+      expect(normalizeEmail(bad), isNull, reason: '$bad');
+    }
+  });
 }
