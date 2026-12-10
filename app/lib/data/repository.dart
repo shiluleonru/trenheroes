@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
+import '../auth/domain.dart';
 import 'models.dart';
 import 'stats.dart';
 
@@ -64,22 +65,117 @@ class Repository {
   Future<bool> isAdmin(String email) async =>
       (await _db.collection('admins').doc(email.toLowerCase()).get()).exists;
 
+  /// Live: whether this email may use the app. True for a Trenser Workspace
+  /// account or an admin; otherwise follows the approved list (`members/`),
+  /// so an approval lets the person in without reloading. Rules check the
+  /// same things.
+  Stream<bool> watchAccess(String email) async* {
+    final e = email.toLowerCase();
+    if (isTrenserEmail(e) || await isAdmin(e)) {
+      yield true;
+      return;
+    }
+    yield* _db.collection('members').doc(e).snapshots().map((d) => d.exists);
+  }
+
+  // ---- Access requests ----
+
+  CollectionReference<Map<String, dynamic>> get _requests =>
+      _db.collection('accessRequests');
+
+  /// Files a sign-up request for this account, once.
+  Future<void> requestAccess(User user) async {
+    final ref = _requests.doc(user.email!.toLowerCase());
+    if ((await ref.get()).exists) return;
+    final name = (user.displayName ?? '').trim();
+    await ref.set({
+      'name': name.isEmpty
+          ? user.email!.split('@').first
+          : name.substring(0, name.length.clamp(0, 80)),
+      'uid': user.uid,
+      'photoUrl': user.photoURL,
+      'status': 'pending',
+      'requestedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  Stream<AccessRequest?> watchMyRequest(String email) => _requests
+      .doc(email.toLowerCase())
+      .snapshots()
+      .map((d) => d.exists ? AccessRequest.fromDoc(d) : null);
+
+  Stream<List<AccessRequest>> watchPendingRequests() => _requests
+      .where('status', isEqualTo: 'pending')
+      .snapshots()
+      .map(
+        (q) => q.docs.map(AccessRequest.fromDoc).toList()
+          ..sort(
+            (a, b) => (a.requestedAt ?? DateTime(0)).compareTo(
+              b.requestedAt ?? DateTime(0),
+            ),
+          ),
+      );
+
+  /// Adds the person to the approved list and clears their request.
+  Future<void> approveRequest(AccessRequest r, String adminEmail) {
+    final batch = _db.batch();
+    batch.set(_db.collection('members').doc(r.email), {
+      'name': r.name.substring(0, r.name.length.clamp(0, 60)),
+      'addedBy': adminEmail.toLowerCase(),
+      'addedAt': FieldValue.serverTimestamp(),
+    });
+    batch.delete(_requests.doc(r.email));
+    return batch.commit();
+  }
+
+  Future<void> rejectRequest(String email) =>
+      _requests.doc(email).update({'status': 'rejected'});
+
+  // ---- Approved list ----
+
+  Stream<List<Member>> watchMembers() => _db
+      .collection('members')
+      .snapshots()
+      .map(
+        (q) => q.docs.map(Member.fromDoc).toList()
+          ..sort(
+            (a, b) => (a.name ?? a.email).toLowerCase().compareTo(
+              (b.name ?? b.email).toLowerCase(),
+            ),
+          ),
+      );
+
+  /// [email] must already be normalized (see normalizeEmail).
+  Future<void> addMember(String email, String? name, String addedBy) =>
+      _db.collection('members').doc(email).set({
+        if (name != null && name.isNotEmpty) 'name': name,
+        'addedBy': addedBy.toLowerCase(),
+        'addedAt': FieldValue.serverTimestamp(),
+      });
+
+  Future<void> removeMember(String email) =>
+      _db.collection('members').doc(email).delete();
+
   // ---- Leaderboards ----
 
-  Stream<List<PlayerProfile>> watchLeaders(String statField,
-          {int limit = 50}) =>
-      _users
-          .orderBy('stats.$statField', descending: true)
-          .limit(limit)
-          .snapshots()
-          .map((q) => q.docs.map(PlayerProfile.fromDoc).toList());
+  Stream<List<PlayerProfile>> watchLeaders(
+    String statField, {
+    int limit = 50,
+  }) => _users
+      .orderBy('stats.$statField', descending: true)
+      .limit(limit)
+      .snapshots()
+      .map((q) => q.docs.map(PlayerProfile.fromDoc).toList());
 
   // ---- Practices, RSVP, attendance ----
 
   Stream<List<Practice>> watchUpcomingPractices() => _practices
-      .where('startsAt',
-          isGreaterThan: Timestamp.fromDate(
-              DateTime.now().subtract(const Duration(hours: 3))))
+      .where(
+        'startsAt',
+        isGreaterThan: Timestamp.fromDate(
+          DateTime.now().subtract(const Duration(hours: 3)),
+        ),
+      )
       .orderBy('startsAt')
       .snapshots()
       .map((q) => q.docs.map(Practice.fromDoc).toList());
@@ -97,17 +193,16 @@ class Repository {
     String? mapsUrl,
     required DateTime startsAt,
     required String createdBy,
-  }) =>
-      _practices.add({
-        'title': title,
-        'venue': venue,
-        'mapsUrl': mapsUrl,
-        'startsAt': Timestamp.fromDate(startsAt),
-        'createdBy': createdBy,
-        'attended': <String>[],
-        'attendanceTaken': false,
-        'createdAt': FieldValue.serverTimestamp(),
-      });
+  }) => _practices.add({
+    'title': title,
+    'venue': venue,
+    'mapsUrl': mapsUrl,
+    'startsAt': Timestamp.fromDate(startsAt),
+    'createdBy': createdBy,
+    'attended': <String>[],
+    'attendanceTaken': false,
+    'createdAt': FieldValue.serverTimestamp(),
+  });
 
   // ---- Grounds ----
 
@@ -136,11 +231,13 @@ class Repository {
       .doc(practiceId)
       .collection('rsvps')
       .snapshots()
-      .map((q) => {
-            for (final d in q.docs)
-              if (d.data()['status'] == 'going' || d.data()['status'] == 'cant')
-                d.id: RsvpStatus.values.byName(d.data()['status'] as String),
-          });
+      .map(
+        (q) => {
+          for (final d in q.docs)
+            if (d.data()['status'] == 'going' || d.data()['status'] == 'cant')
+              d.id: RsvpStatus.values.byName(d.data()['status'] as String),
+        },
+      );
 
   Future<void> setRsvp(String practiceId, String uid, RsvpStatus status) =>
       _practices.doc(practiceId).collection('rsvps').doc(uid).set({
@@ -161,7 +258,9 @@ class Repository {
   /// because the free Spark plan has no Cloud Functions; rules allow these
   /// writes only for admins.
   Future<List<Milestone>> addMatchStat(
-      MatchStatEntry entry, String enteredBy) async {
+    MatchStatEntry entry,
+    String enteredBy,
+  ) async {
     await _db.collection('matchStats').add({
       ...entry.toMap(),
       'enteredBy': enteredBy,
@@ -171,14 +270,14 @@ class Repository {
         .collection('matchStats')
         .where('uid', isEqualTo: entry.uid)
         .get();
-    final stats =
-        computeStats(all.docs.map((d) => MatchStatEntry.fromMap(d.data())));
+    final stats = computeStats(
+      all.docs.map((d) => MatchStatEntry.fromMap(d.data())),
+    );
 
     return _db.runTransaction((tx) async {
       final userRef = _users.doc(entry.uid);
       final user = PlayerProfile.fromDoc(await tx.get(userRef));
-      final milestones =
-          milestonesCrossed(user.name, user.stats, stats, entry);
+      final milestones = milestonesCrossed(user.name, user.stats, stats, entry);
       final fresh = <(DocumentReference<Map<String, dynamic>>, Milestone)>[];
       for (final m in milestones) {
         final ref = _db.collection('cheers').doc('${entry.uid}_${m.key}');

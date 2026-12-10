@@ -6,7 +6,7 @@ import {
   assertSucceeds,
   initializeTestEnvironment,
 } from "@firebase/rules-unit-testing";
-import {doc, getDoc, setDoc, updateDoc, collection, addDoc} from "firebase/firestore";
+import {doc, getDoc, getDocs, setDoc, serverTimestamp, updateDoc, deleteDoc, collection, addDoc} from "firebase/firestore";
 
 let env;
 
@@ -24,6 +24,7 @@ const lookalike = () => env.authenticatedContext("mal", google("mal@trenser.com.
 const passwordUser = () => env.authenticatedContext("pw", {
   email: "pw@trenser.com", email_verified: true, firebase: {sign_in_provider: "password"},
 }).firestore();
+const approved = () => env.authenticatedContext("ravi", google("ravi.k@gmail.com")).firestore();
 const anon = () => env.unauthenticatedContext().firestore();
 
 before(async () => {
@@ -41,6 +42,7 @@ beforeEach(async () => {
     await setDoc(doc(db, "practices/p1"), {title: "Nets", venue: "Office ground", startsAt: new Date()});
     await setDoc(doc(db, "cheers/c1"), {title: "First 100"});
     await setDoc(doc(db, "admins/captain@trenser.com"), {});
+    await setDoc(doc(db, "members/ravi.k@gmail.com"), {name: "Ravi K", addedBy: "captain@trenser.com"});
   });
 });
 
@@ -112,8 +114,48 @@ test("only admins schedule practice, mark attendance, enter figures", async () =
 test("admin rights come only from the admins list, never from a token claim", async () => {
   const claimOnly = env.authenticatedContext("x", google("x@trenser.com", {admin: true})).firestore();
   await assertFails(addDoc(collection(claimOnly, "practices"), {title: "x"}));
+  await assertFails(addDoc(collection(approved(), "practices"), {title: "x"}));
+  // A captain's personal Gmail becomes admin once added to admins/ in the console.
   await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), "admins/eve@gmail.com"), {}));
-  await assertFails(addDoc(collection(outsider(), "practices"), {title: "x"}));
+  await assertSucceeds(addDoc(collection(outsider(), "practices"), {title: "x"}));
+});
+
+test("personal Google accounts get in only once approved", async () => {
+  for (const path of ["users/arjun", "practices/p1", "cheers/c1"]) {
+    await assertSucceeds(getDoc(doc(approved(), path)));
+    await assertFails(getDoc(doc(outsider(), path)));
+  }
+  await assertSucceeds(setDoc(doc(approved(), "users/ravi"), {name: "Ravi", email: "ravi.k@gmail.com"}));
+  await assertSucceeds(setDoc(doc(approved(), "practices/p1/rsvps/ravi"), {status: "going"}));
+  // Approval follows the verified email in the token, in any case.
+  const upper = env.authenticatedContext("ravi2", google("Ravi.K@Gmail.com")).firestore();
+  await assertSucceeds(getDoc(doc(upper, "practices/p1")));
+  const unverified = env.authenticatedContext("r3", google("ravi.k@gmail.com", {email_verified: false})).firestore();
+  await assertFails(getDoc(doc(unverified, "practices/p1")));
+  const password = env.authenticatedContext("r4", {
+    email: "ravi.k@gmail.com", email_verified: true, firebase: {sign_in_provider: "password"},
+  }).firestore();
+  await assertFails(getDoc(doc(password, "practices/p1")));
+});
+
+test("approved list: admins manage it, people check only themselves", async () => {
+  const entry = {name: "Eve", addedBy: "captain@trenser.com"};
+  await assertSucceeds(getDoc(doc(approved(), "members/ravi.k@gmail.com")));
+  await assertSucceeds(getDoc(doc(outsider(), "members/eve@gmail.com")));
+  await assertFails(getDoc(doc(outsider(), "members/ravi.k@gmail.com")));
+  await assertFails(setDoc(doc(outsider(), "members/eve@gmail.com"), {addedBy: "eve@gmail.com"}));
+  await assertFails(setDoc(doc(approved(), "members/eve@gmail.com"), {addedBy: "ravi.k@gmail.com"}));
+  await assertFails(setDoc(doc(captain(), "members/eve@gmail.com"), {...entry, addedBy: "someone@trenser.com"}));
+  await assertFails(setDoc(doc(captain(), "members/Eve@gmail.com"), entry));
+  await assertFails(setDoc(doc(captain(), "members/not-an-email"), entry));
+  await assertFails(setDoc(doc(captain(), "members/eve@gmail.com"), {...entry, admin: true}));
+  await assertSucceeds(setDoc(doc(captain(), "members/eve@gmail.com"), entry));
+  await assertSucceeds(getDoc(doc(outsider(), "practices/p1")));
+  await assertFails(deleteDoc(doc(approved(), "members/eve@gmail.com")));
+  await assertSucceeds(deleteDoc(doc(captain(), "members/eve@gmail.com")));
+  await assertFails(getDoc(doc(outsider(), "practices/p1")));
+  await assertSucceeds(getDocs(collection(captain(), "members")));
+  await assertFails(getDocs(collection(approved(), "members")));
 });
 
 test("admins list: check yourself only, nobody edits it from the app", async () => {
@@ -146,4 +188,30 @@ test("grounds: everyone reads, admins add Google Maps links only", async () => {
   await assertFails(setDoc(doc(arjun(), "grounds/g2"), ok));
   await assertFails(setDoc(doc(captain(), "grounds/g3"), {...ok, mapsUrl: "https://evil.io/maps"}));
   await assertSucceeds(setDoc(doc(captain(), "grounds/g4"), {...ok, mapsUrl: "https://www.google.com/maps/place/Kochi"}));
+});
+
+test("access requests: file your own once, admins approve or reject", async () => {
+  const req = (extra = {}) => ({name: "Eve", uid: "eve", photoUrl: null, status: "pending", requestedAt: serverTimestamp(), ...extra});
+  await assertFails(setDoc(doc(outsider(), "accessRequests/someone@gmail.com"), req()));
+  await assertFails(setDoc(doc(outsider(), "accessRequests/eve@gmail.com"), req({uid: "other"})));
+  await assertFails(setDoc(doc(outsider(), "accessRequests/eve@gmail.com"), req({status: "approved"})));
+  await assertFails(setDoc(doc(outsider(), "accessRequests/eve@gmail.com"), req({admin: true})));
+  await assertFails(setDoc(doc(anon(), "accessRequests/eve@gmail.com"), req()));
+  await assertSucceeds(setDoc(doc(outsider(), "accessRequests/eve@gmail.com"), req()));
+  // A request alone gives no access, and can't be edited by the requester.
+  await assertFails(getDoc(doc(outsider(), "practices/p1")));
+  await assertFails(updateDoc(doc(outsider(), "accessRequests/eve@gmail.com"), {status: "pending", name: "Admin"}));
+  await assertFails(deleteDoc(doc(outsider(), "accessRequests/eve@gmail.com")));
+  await assertSucceeds(getDoc(doc(outsider(), "accessRequests/eve@gmail.com")));
+  // Other players can't see or touch requests.
+  await assertFails(getDocs(collection(approved(), "accessRequests")));
+  await assertFails(updateDoc(doc(approved(), "accessRequests/eve@gmail.com"), {status: "rejected"}));
+  // Admins see, reject, approve.
+  await assertSucceeds(getDocs(collection(captain(), "accessRequests")));
+  await assertFails(updateDoc(doc(captain(), "accessRequests/eve@gmail.com"), {status: "approved"}));
+  await assertSucceeds(updateDoc(doc(captain(), "accessRequests/eve@gmail.com"), {status: "rejected"}));
+  await assertFails(setDoc(doc(outsider(), "accessRequests/eve@gmail.com"), req()));
+  await assertSucceeds(setDoc(doc(captain(), "members/eve@gmail.com"), {name: "Eve", addedBy: "captain@trenser.com"}));
+  await assertSucceeds(deleteDoc(doc(captain(), "accessRequests/eve@gmail.com")));
+  await assertSucceeds(getDoc(doc(outsider(), "practices/p1")));
 });

@@ -1,8 +1,7 @@
-/// The only Google Workspace domain allowed to use TrenHeroes.
-///
-/// This client-side check is a convenience. The real enforcement is
-/// server-side: Auth blocking functions (firebase/functions) and
-/// Firestore rules (firebase/firestore.rules).
+/// Trenser's Google Workspace domain. Accounts on it are let in without
+/// being on the approved list, so nobody is locked out while players move to
+/// personal Google accounts. Firestore rules (firebase/firestore.rules) do
+/// the real enforcement; these checks only shape the UI.
 const allowedDomain = 'trenser.com';
 
 bool isTrenserEmail(String? email) {
@@ -11,4 +10,12 @@ bool isTrenserEmail(String? email) {
   final at = normalized.lastIndexOf('@');
   if (at <= 0) return false;
   return normalized.substring(at + 1) == allowedDomain;
+}
+
+/// Lowercases and trims an email typed by an admin. Returns null when it
+/// doesn't look like an email (same shape the Firestore rules accept).
+String? normalizeEmail(String? input) {
+  if (input == null) return null;
+  final email = input.trim().toLowerCase();
+  return RegExp(r'^[^@\s]+@[^@\s]+\.[a-z]+$').hasMatch(email) ? email : null;
 }

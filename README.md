@@ -14,18 +14,20 @@ Internal cricket app for Trenser employees (Trensians): player profiles, practic
 | Path | What |
 |------|------|
 | `app/` | Flutter app (Android, iOS, web for admin screens) |
-| `app/lib/auth/` | Google sign-in limited to @trenser.com |
+| `app/lib/auth/` | Google sign-in (personal accounts) and the waiting-for-approval screen |
 | `app/lib/features/` | Today, practice + RSVP, Who's coming, leaderboards, cheers, profile, admin |
 | `firebase/firestore.rules` | Trensians-only security rules (tested in `firebase/rules-tests`) |
 | `firebase/functions/` | Blaze-plan extras, not deployed yet: sign-in blocking functions, push reminders and cheer pushes |
 
 ## How access is restricted
 
-1. The Google OAuth consent screen is **Internal** to the trenser.com Workspace, so Google itself refuses other accounts.
-2. The app asks Google for a trenser.com account (`hd` hint) and signs out anything else.
-3. **Firestore rules** require a verified `@trenser.com` Google token on every read and write. Admin actions need the user's email in the `admins` collection.
+Players sign in with a **personal Google account**, so no Trenser credentials are used. Access is by admin approval:
 
-On the Blaze plan, Auth blocking functions add a fourth layer (see docs/setup.md).
+1. A new account lands on **Waiting for approval**; the app files a request in `accessRequests/{email}`.
+2. Admins see a badge on the Admin tab and approve or reject in **Admin → Player access**. Approving adds the email to `members/{email}` and the app opens for that person by itself. Admins can also add an email directly.
+3. **Firestore rules** refuse every read and write unless the token is a verified Google account whose email is in `members/` or `admins/`. A requester can only file their own pending request. `@trenser.com` Google accounts are still let in while everyone switches.
+
+Phone number + SMS code was considered: Firebase only sends sign-in SMS on the paid Blaze plan, so it's parked until Blaze. The Blaze-only blocking functions in `firebase/functions` still assume @trenser.com and must be updated to the approval model before they're deployed.
 
 ## Data model (Firestore)
 
@@ -34,6 +36,8 @@ On the Blaze plan, Auth blocking functions add a fourth layer (see docs/setup.md
 - `matchStats/{id}`: one player's figures in one match, entered by an admin from the scorecard.
 - `cheers/{uid_milestone}`: milestone cheers (one per milestone), created when an admin saves figures.
 - `admins/{email}`: admins (captains), managed in the Firebase console.
+- `members/{email}`: approved players (name, `addedBy`), managed in Admin → Player access.
+- `accessRequests/{email}`: sign-up requests from new accounts (`status: pending|rejected`).
 
 ## CricHeroes and scorecards
 
