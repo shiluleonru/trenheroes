@@ -224,8 +224,23 @@ class Repository {
   Future<void> deleteGround(String id) =>
       _db.collection('grounds').doc(id).delete();
 
-  Future<void> deletePractice(String practiceId) =>
-      _practices.doc(practiceId).delete();
+  /// Deletes a practice with its RSVPs. Firestore doesn't remove
+  /// subcollections with their parent, so the RSVPs go in the same batch.
+  /// Attendance is stored on the practice itself, so it goes too. Rules
+  /// allow this only for admins.
+  Future<void> deletePractice(String practiceId) async {
+    final practice = _practices.doc(practiceId);
+    final rsvps = await practice.collection('rsvps').get();
+    // A batch holds up to 500 writes; one is the practice itself.
+    for (var i = 0; i < rsvps.docs.length; i += 499) {
+      final batch = _db.batch();
+      for (final d in rsvps.docs.skip(i).take(499)) {
+        batch.delete(d.reference);
+      }
+      await batch.commit();
+    }
+    await practice.delete();
+  }
 
   Stream<Map<String, RsvpStatus>> watchRsvps(String practiceId) => _practices
       .doc(practiceId)
