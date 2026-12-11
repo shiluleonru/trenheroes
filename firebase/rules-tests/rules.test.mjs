@@ -111,6 +111,16 @@ test("only admins schedule practice, mark attendance, enter figures", async () =
   await assertSucceeds(addDoc(collection(captain(), "matchStats"), {uid: "arjun", runs: 100}));
 });
 
+test("only admins delete a practice and its RSVPs", async () => {
+  await env.withSecurityRulesDisabled((ctx) =>
+    setDoc(doc(ctx.firestore(), "practices/p1/rsvps/ravi"), {status: "going"}));
+  await assertFails(deleteDoc(doc(arjun(), "practices/p1/rsvps/ravi")));
+  await assertFails(deleteDoc(doc(arjun(), "practices/p1")));
+  await assertFails(deleteDoc(doc(approved(), "practices/p1")));
+  await assertSucceeds(deleteDoc(doc(captain(), "practices/p1/rsvps/ravi")));
+  await assertSucceeds(deleteDoc(doc(captain(), "practices/p1")));
+});
+
 test("admin rights come only from the admins list, never from a token claim", async () => {
   const claimOnly = env.authenticatedContext("x", google("x@trenser.com", {admin: true})).firestore();
   await assertFails(addDoc(collection(claimOnly, "practices"), {title: "x"}));
