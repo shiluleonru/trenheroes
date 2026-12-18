@@ -70,6 +70,12 @@ class Repository {
   Future<bool> isAdmin(String email) async =>
       (await _db.collection('admins').doc(email.toLowerCase()).get()).exists;
 
+  /// All admin emails. Admin-only read (rules); fails for others.
+  Stream<List<String>> watchAdmins() => _db
+      .collection('admins')
+      .snapshots()
+      .map((q) => q.docs.map((d) => d.id).toList());
+
   /// Live: whether this email may use the app. False while the email is on
   /// the blocked list. Otherwise true for a Trenser Workspace account or an
   /// admin, and for others follows the approved list (`members/`), so an

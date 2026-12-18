@@ -168,10 +168,13 @@ test("approved list: admins manage it, people check only themselves", async () =
   await assertFails(getDocs(collection(approved(), "members")));
 });
 
-test("admins list: check yourself only, nobody edits it from the app", async () => {
+test("admins list: players check themselves, admins read it, nobody edits it from the app", async () => {
   await assertSucceeds(getDoc(doc(arjun(), "admins/arjun.nair@trenser.com")));
   await assertSucceeds(getDoc(doc(captain(), "admins/captain@trenser.com")));
   await assertFails(getDoc(doc(arjun(), "admins/captain@trenser.com")));
+  await assertFails(getDocs(collection(arjun(), "admins")));
+  await assertSucceeds(getDocs(collection(captain(), "admins")));
+  await assertSucceeds(getDoc(doc(captain(), "admins/someone@gmail.com")));
   await assertFails(setDoc(doc(arjun(), "admins/arjun.nair@trenser.com"), {}));
   await assertFails(setDoc(doc(captain(), "admins/arjun.nair@trenser.com"), {}));
 });

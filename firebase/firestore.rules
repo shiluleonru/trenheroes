@@ -221,10 +221,12 @@ service cloud.firestore {
     }
 
     // Admin list. Managed only in the Firebase console; each user may check
-    // whether they themselves are an admin.
+    // whether they themselves are an admin, and admins may read the list
+    // (so removed players can be told apart from other admins).
     match /admins/{email} {
       allow get: if isSignedIn() && email == myEmail();
-      allow list, write: if false;
+      allow get, list: if isAdmin();
+      allow write: if false;
     }
   }
 }
