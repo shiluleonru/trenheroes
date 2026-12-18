@@ -8,7 +8,8 @@ import '../../core/widgets.dart';
 import '../../data/models.dart';
 import 'practice_card.dart';
 
-/// Admin view: RSVPs for one practice, reminders, and attendance marking.
+/// RSVPs for one practice. Every player sees who is in and who can't come.
+/// Admins also see who hasn't replied, copy reminders and mark attendance.
 class WhosComingScreen extends ConsumerStatefulWidget {
   const WhosComingScreen({super.key, required this.practice});
   final Practice practice;
@@ -52,16 +53,23 @@ class _WhosComingScreenState extends ConsumerState<WhosComingScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isAdmin = ref.watch(isAdminProvider).value ?? false;
     final rsvps = ref.watch(rsvpsProvider(widget.practice.id)).value ?? {};
-    final players = ref.watch(activePlayersProvider).value ?? const [];
+    // The access lists behind activePlayersProvider are admin-only, so
+    // players see everyone who answered (only people with access can RSVP).
+    final source = isAdmin
+        ? ref.watch(activePlayersProvider)
+        : ref.watch(playersProvider);
+    final players = source.value ?? const <PlayerProfile>[];
+    final marking = isAdmin && _started;
     return Scaffold(
       appBar: AppBar(title: const Text("Who's coming")),
-      body: ref.watch(activePlayersProvider).view((players) {
+      body: source.view((players) {
         final going = players.where((p) => rsvps[p.uid] == RsvpStatus.going);
         final cant = players.where((p) => rsvps[p.uid] == RsvpStatus.cant);
         final none = players.where((p) => !rsvps.containsKey(p.uid));
 
-        Widget row(PlayerProfile p) => _started
+        Widget row(PlayerProfile p) => marking
             ? CheckboxListTile(
                 value: _present.contains(p.uid),
                 onChanged: (v) => setState(() {
@@ -92,32 +100,34 @@ class _WhosComingScreenState extends ConsumerState<WhosComingScreen> {
                     fontWeight: FontWeight.w800,
                     color: BrandColors.navy)),
           ),
-          if (_started)
+          if (marking)
             const Padding(
               padding: EdgeInsets.fromLTRB(20, 6, 20, 0),
               child: Text('Tick everyone who turned up, then save.'),
             ),
           group('Going', going),
           group("Can't come", cant),
-          group('No reply', none),
+          if (isAdmin) group('No reply', none),
         ]);
       }),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: _started
-              ? FilledButton.icon(
-                  onPressed: _busy ? null : _saveAttendance,
-                  icon: const Icon(Icons.fact_check),
-                  label: const Text('Save attendance'))
-              : FilledButton.icon(
-                  onPressed: () => _copyReminder(players
-                      .where((p) => !rsvps.containsKey(p.uid))
-                      .toList()),
-                  icon: const Icon(Icons.copy),
-                  label: const Text('Copy reminder for no-replies')),
-        ),
-      ),
+      bottomNavigationBar: !isAdmin
+          ? null
+          : SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: _started
+                      ? FilledButton.icon(
+                          onPressed: _busy ? null : _saveAttendance,
+                          icon: const Icon(Icons.fact_check),
+                          label: const Text('Save attendance'))
+                      : FilledButton.icon(
+                          onPressed: () => _copyReminder(players
+                              .where((p) => !rsvps.containsKey(p.uid))
+                              .toList()),
+                          icon: const Icon(Icons.copy),
+                          label: const Text('Copy reminder for no-replies')),
+                ),
+              ),
     );
   }
 }
