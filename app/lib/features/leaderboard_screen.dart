@@ -25,6 +25,8 @@ final _boards = [
       (s) => '${s.catches} ct · ${s.runOuts} ro · ${s.stumpings} st'),
 ];
 
+String _played(int n) => n == 1 ? '1 match' : '$n matches';
+
 class LeaderboardScreen extends StatelessWidget {
   const LeaderboardScreen({super.key});
 
@@ -79,7 +81,8 @@ class _BoardList extends ConsumerWidget {
                 PlayerAvatar(p),
               ]),
               title: Text(p.name),
-              subtitle: Text(board.detail(p.stats)),
+              subtitle: Text(
+                  '${_played(p.stats.matches)} · ${board.detail(p.stats)}'),
               trailing: Text('${board.value(p.stats)}',
                   style: const TextStyle(
                       fontSize: 20,
