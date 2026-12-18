@@ -32,6 +32,8 @@ class _ScorecardImportScreenState extends ConsumerState<ScorecardImportScreen> {
   final _paste = TextEditingController();
   final _match = TextEditingController();
   DateTime _playedOn = DateTime.now();
+  ParsedScorecard? _parsed;
+  String? _team; // the team whose players are saved (Trenser Whites)
   List<_Row>? _rows;
   bool _busy = false;
   String? _status;
@@ -60,20 +62,52 @@ class _ScorecardImportScreenState extends ConsumerState<ScorecardImportScreen> {
 
   void _read(String text, {String? source}) {
     final parsed = parseScorecard(text);
+    _parsed = parsed;
+    _team = parsed.homeTeam;
+    _match.clear();
+    final title = _team == null ? null : parsed.title(_team!);
+    if (title != null) {
+      _match.text = title;
+    } else if (source != null) {
+      _match.text = source.replaceAll(RegExp(r'\.(pdf|txt|csv)$'), '');
+    }
+    if (parsed.playedOn != null) _playedOn = parsed.playedOn!;
+    _showTeam();
+  }
+
+  /// Lists the players of the chosen team only: TrenHeroes is for
+  /// Trenser Whites, so opponents are never matched or saved.
+  void _showTeam() {
+    final parsed = _parsed!;
     final players = ref.read(playersProvider).value ?? const [];
+    final team = _team;
+    final teamPlayers = parsed.teams.isEmpty
+        ? parsed.players
+        : team == null
+            ? const <ScorecardFigures>[]
+            : parsed.playersOf(team);
     final rows = [
-      for (final f in parsed.players)
+      for (final f in teamPlayers)
         _Row(f, bestProfileMatch(f.name, players)?.uid)
     ];
     final matched = rows.where((r) => r.uid != null).length;
-    if (_match.text.trim().isEmpty && source != null) {
-      _match.text = source.replaceAll(RegExp(r'\.(pdf|txt|csv)$'), '');
-    }
+    final others = parsed.teams.where((t) => t != team).toList();
     setState(() {
       _rows = rows;
-      _status = rows.isEmpty
-          ? 'No batting or bowling figures found. Try copying the scorecard text and pasting it below.'
-          : 'Found ${rows.length} players, matched $matched to TrenHeroes profiles. Check them below.';
+      if (parsed.players.isEmpty) {
+        _status = 'No batting or bowling figures found. Try copying the scorecard text and pasting it below.';
+      } else if (parsed.teams.isNotEmpty && team == null) {
+        _status = "$homeTeamName isn't on this scorecard. "
+            'If they played under another name, pick the team below.';
+      } else if (parsed.teams.isEmpty) {
+        _status = "Found ${rows.length} players, matched $matched to TrenHeroes profiles. "
+            "The text doesn't say which team is which, so skip anyone who isn't in $homeTeamName.";
+      } else {
+        final skipped = parsed.players.length - rows.length;
+        _status = 'Found ${rows.length} $team players, matched $matched to TrenHeroes profiles. '
+            '${others.isEmpty || skipped == 0 ? '' : 'Left out $skipped ${others.join(', ')} players. '}'
+            'Check them below.';
+      }
     });
   }
 
@@ -96,6 +130,7 @@ class _ScorecardImportScreenState extends ConsumerState<ScorecardImportScreen> {
         p.uid: p
     };
     final cheers = <String>[];
+    var saved = 0;
     try {
       for (final r in rows) {
         final f = r.figures;
@@ -121,6 +156,9 @@ class _ScorecardImportScreenState extends ConsumerState<ScorecardImportScreen> {
         if (p != null && nameMatchScore(f.name, p) < 0.85) {
           await repo.setScorecardName(r.uid!, f.name);
         }
+        // Saved: take it off the list so a retry can't save it twice.
+        _rows!.remove(r);
+        saved++;
       }
       if (!mounted) return;
       showSnack(
@@ -129,7 +167,13 @@ class _ScorecardImportScreenState extends ConsumerState<ScorecardImportScreen> {
           '${cheers.isEmpty ? '' : ' Cheers: ${cheers.join(', ')}'}');
       Navigator.of(context).pop();
     } catch (e) {
-      if (mounted) showSnack(context, 'Stopped while saving: $e');
+      if (mounted) {
+        setState(() {});
+        showSnack(
+            context,
+            'Stopped while saving: $e. '
+            '${saved == 0 ? 'Nothing was saved.' : 'Saved $saved players; the rest are still listed.'}');
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -189,6 +233,31 @@ class _ScorecardImportScreenState extends ConsumerState<ScorecardImportScreen> {
             ]),
           ),
         ),
+        if ((_parsed?.teams.length ?? 0) > 1)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+              child: Wrap(
+                  spacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    const Text('Our team:'),
+                    for (final t in _parsed!.teams)
+                      ChoiceChip(
+                        label: Text(t),
+                        selected: t == _team,
+                        onSelected: _busy
+                            ? null
+                            : (_) {
+                                _team = t;
+                                final title = _parsed!.title(t);
+                                if (title != null) _match.text = title;
+                                _showTeam();
+                              },
+                      ),
+                  ]),
+            ),
+          ),
         if (rows != null && rows.isNotEmpty) ...[
           Card(
             child: Padding(
@@ -213,13 +282,13 @@ class _ScorecardImportScreenState extends ConsumerState<ScorecardImportScreen> {
               ]),
             ),
           ),
-          SectionTitle('Trensians (${rows.where((r) => r.uid != null).length})'),
+          SectionTitle('${_team ?? 'Trensians'} (${rows.where((r) => r.uid != null).length})'),
           for (final r in rows.where((r) => r.uid != null))
             _PlayerRow(row: r, players: players, onChanged: () => setState(() {})),
           SectionTitle('Not matched (${rows.where((r) => r.uid == null).length})'),
           const Padding(
             padding: EdgeInsets.fromLTRB(20, 0, 20, 6),
-            child: Text('Opponents stay here. If one of these is a Trensian, pick their profile.',
+            child: Text('No TrenHeroes profile matched these names. Pick their profile, or leave them skipped.',
                 style: TextStyle(color: Colors.black54)),
           ),
           for (final r in rows.where((r) => r.uid == null))
