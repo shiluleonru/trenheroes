@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
@@ -24,10 +26,13 @@ class Repository {
     final ref = _users.doc(user.uid);
     final snap = await ref.get();
     if (snap.exists) return;
+    final name = (user.displayName ?? '').trim();
     await ref.set({
-      'name': user.displayName ?? user.email!.split('@').first,
+      'name': name.isEmpty
+          ? user.email!.split('@').first
+          : name.substring(0, name.length.clamp(0, 80)),
       'email': user.email!.toLowerCase(),
-      'photoUrl': user.photoURL,
+      'photoUrl': googlePhotoUrl(user.photoURL),
       'createdAt': FieldValue.serverTimestamp(),
     });
   }
@@ -65,12 +70,20 @@ class Repository {
   Future<bool> isAdmin(String email) async =>
       (await _db.collection('admins').doc(email.toLowerCase()).get()).exists;
 
-  /// Live: whether this email may use the app. True for a Trenser Workspace
-  /// account or an admin; otherwise follows the approved list (`members/`),
-  /// so an approval lets the person in without reloading. Rules check the
-  /// same things.
-  Stream<bool> watchAccess(String email) async* {
+  /// Live: whether this email may use the app. False while the email is on
+  /// the blocked list. Otherwise true for a Trenser Workspace account or an
+  /// admin, and for others follows the approved list (`members/`), so an
+  /// approval lets the person in without reloading. Rules check the same
+  /// things.
+  Stream<bool> watchAccess(String email) {
     final e = email.toLowerCase();
+    return _switchMap(
+      _blocked.doc(e).snapshots(),
+      (b) => b.exists ? Stream.value(false) : _watchAllowed(e),
+    );
+  }
+
+  Stream<bool> _watchAllowed(String e) async* {
     if (isTrenserEmail(e) || await isAdmin(e)) {
       yield true;
       return;
@@ -93,7 +106,7 @@ class Repository {
           ? user.email!.split('@').first
           : name.substring(0, name.length.clamp(0, 80)),
       'uid': user.uid,
-      'photoUrl': user.photoURL,
+      'photoUrl': googlePhotoUrl(user.photoURL),
       'status': 'pending',
       'requestedAt': FieldValue.serverTimestamp(),
     });
@@ -116,9 +129,11 @@ class Repository {
           ),
       );
 
-  /// Adds the person to the approved list and clears their request.
+  /// Adds the person to the approved list and clears their request (and
+  /// any block on the email, since an admin has chosen to let them in).
   Future<void> approveRequest(AccessRequest r, String adminEmail) {
     final batch = _db.batch();
+    batch.delete(_blocked.doc(r.email));
     batch.set(_db.collection('members').doc(r.email), {
       'name': r.name.substring(0, r.name.length.clamp(0, 60)),
       'addedBy': adminEmail.toLowerCase(),
@@ -145,16 +160,43 @@ class Repository {
           ),
       );
 
-  /// [email] must already be normalized (see normalizeEmail).
+  /// [email] must already be normalized (see normalizeEmail). Also lifts
+  /// any block on the email.
   Future<void> addMember(String email, String? name, String addedBy) =>
-      _db.collection('members').doc(email).set({
-        if (name != null && name.isNotEmpty) 'name': name,
-        'addedBy': addedBy.toLowerCase(),
-        'addedAt': FieldValue.serverTimestamp(),
-      });
+      (_db.batch()
+            ..delete(_blocked.doc(email))
+            ..set(_db.collection('members').doc(email), {
+              if (name != null && name.isNotEmpty) 'name': name,
+              'addedBy': addedBy.toLowerCase(),
+              'addedAt': FieldValue.serverTimestamp(),
+            }))
+          .commit();
 
   Future<void> removeMember(String email) =>
       _db.collection('members').doc(email).delete();
+
+  // ---- Blocked list ----
+  // Shuts an email out completely, @trenser.com and admins included (rules
+  // check `blocked/{email}` first). Used when someone leaves Trenser.
+
+  CollectionReference<Map<String, dynamic>> get _blocked =>
+      _db.collection('blocked');
+
+  Stream<List<String>> watchBlocked() =>
+      _blocked.snapshots().map((q) => q.docs.map((d) => d.id).toList()..sort());
+
+  /// Blocks [email] (already normalized) and removes it from the approved
+  /// list, in one step.
+  Future<void> blockEmail(String email, String blockedBy) =>
+      (_db.batch()
+            ..set(_blocked.doc(email), {
+              'blockedBy': blockedBy.toLowerCase(),
+              'blockedAt': FieldValue.serverTimestamp(),
+            })
+            ..delete(_db.collection('members').doc(email)))
+          .commit();
+
+  Future<void> unblockEmail(String email) => _blocked.doc(email).delete();
 
   // ---- Leaderboards ----
 
@@ -322,4 +364,25 @@ class Repository {
       .limit(limit)
       .snapshots()
       .map((q) => q.docs.map(Cheer.fromDoc).toList());
+}
+
+/// Follows the latest stream that [f] makes from each [source] event,
+/// dropping the previous one (like Rx switchMap).
+Stream<T> _switchMap<S, T>(Stream<S> source, Stream<T> Function(S) f) {
+  StreamSubscription<S>? outer;
+  StreamSubscription<T>? inner;
+  late final StreamController<T> out;
+  out = StreamController<T>(
+    onListen: () {
+      outer = source.listen((s) {
+        inner?.cancel();
+        inner = f(s).listen(out.add, onError: out.addError);
+      }, onError: out.addError);
+    },
+    onCancel: () async {
+      await inner?.cancel();
+      await outer?.cancel();
+    },
+  );
+  return out.stream;
 }

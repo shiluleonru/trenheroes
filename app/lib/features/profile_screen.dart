@@ -168,9 +168,11 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           child: ListView(padding: const EdgeInsets.all(20), children: [
             TextFormField(
                 controller: _department,
+                maxLength: 60,
                 decoration: const InputDecoration(labelText: 'Department')),
             TextFormField(
                 controller: _jersey,
+                maxLength: 4,
                 keyboardType: TextInputType.number,
                 decoration: const InputDecoration(labelText: 'Jersey number')),
             _dropdown('Playing role', playingRoles, _role,

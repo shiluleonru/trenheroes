@@ -119,3 +119,23 @@ The code for the extras is already in `firebase/functions/` (not deployed now):
    then `firebase deploy --only functions`.
 5. In Authentication → Settings → Blocking functions, select `beforecreated` and
    `beforesignedin`.
+
+## Security
+
+What protects the data, and the console settings that go with it.
+
+**In the repo (tested in `firebase/rules-tests`)**
+- Firestore rules let in only verified Google sign-ins that are `@trenser.com`, approved (`members/`) or admins (`admins/`), and never an email on the blocked list (`blocked/`).
+- Admins block someone in the app (Admin, Player access, block icon). Blocking works for `@trenser.com` accounts and admins too, takes effect at once and removes them from the approved list. Use it when someone leaves Trenser. Approving or adding the email again lifts the block.
+- Players can edit only their own profile fields, with size limits. Photos must be Google account photos. RSVPs only for practices that exist.
+- Hosting sends `nosniff`, a referrer policy, a permissions policy, and `frame-ancestors` so the app can't be framed by other sites.
+
+**After every rules change**: publish `firebase/firestore.rules` (Firebase console, Firestore, Rules, paste, Publish). To make this automatic: in Google Cloud console, IAM, give the GitHub deploy service account (`github-action-…@trenheroes.iam.gserviceaccount.com`) the role **Firebase Rules Admin**, then in GitHub add the repository variable `DEPLOY_FIRESTORE_RULES` = `true` (Settings, Secrets and variables, Actions, Variables). Merges to main then publish the rules.
+
+**One-time console checklist**
+1. Authentication, Sign-in method: only **Google** enabled (no Email/Password, no Anonymous). Rules refuse other providers anyway.
+2. Authentication, Settings, Authorized domains: only `trenheroes.web.app`, `trenheroes.firebaseapp.com` and `localhost`.
+3. Google Cloud console, APIs & Services, Credentials: on the **Browser key**, set Application restrictions to Websites `https://trenheroes.web.app/*` and `https://trenheroes.firebaseapp.com/*`. Restrict the Android and iOS keys to the app's package / bundle ID.
+4. IAM: only people who need it are Owner/Editor on the project. Never commit service-account JSON files.
+5. Firestore: never publish a test rule such as `allow read, write: if true`.
+6. Later (optional): App Check with reCAPTCHA to stop scripted abuse of the free quota.

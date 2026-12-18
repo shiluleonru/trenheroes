@@ -47,6 +47,13 @@ final pendingRequestsProvider = StreamProvider<List<AccessRequest>>((ref) {
   return ref.watch(repositoryProvider).watchPendingRequests();
 });
 
+/// Blocked emails. Empty for non-admins.
+final blockedProvider = StreamProvider<List<String>>((ref) {
+  final isAdmin = ref.watch(isAdminProvider).value ?? false;
+  if (!isAdmin) return Stream.value(const []);
+  return ref.watch(repositoryProvider).watchBlocked();
+});
+
 final membersProvider = StreamProvider<List<Member>>(
   (ref) => ref.watch(repositoryProvider).watchMembers(),
 );
