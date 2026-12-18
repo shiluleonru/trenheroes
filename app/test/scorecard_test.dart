@@ -69,6 +69,15 @@ void main() {
     expect(f('Vivek T').runOuts, 1);
   });
 
+  test('puts each player in their team', () {
+    expect(parsed.teams, ['Trenser XI', 'Ozone CC']);
+    expect(parsed.homeTeam, 'Trenser XI');
+    final ours = parsed.playersOf('Trenser XI').map((x) => x.name).toSet();
+    expect(ours, containsAll(['Rahul Menon', 'Arjun Nair', 'Meera Pillai', 'Kiran Raj']));
+    expect(ours.contains('Sanjay Kumar'), isFalse);
+    expect(ours.contains('Vivek T'), isFalse);
+  });
+
   test('skips extras, totals and did-not-bat lines', () {
     expect(parsed.players.any((x) => x.name.toLowerCase().startsWith('extras')),
         isFalse);
