@@ -55,3 +55,26 @@ jobs:
           projectId: trenheroes
           entryPoint: firebase
           channelId: live
+
+  # Publishes firebase/firestore.rules on merge to main, so the live rules
+  # can't drift from the tested ones. Off until the repo variable
+  # DEPLOY_FIRESTORE_RULES is "true" and the service account has the
+  # "Firebase Rules Admin" role (docs/setup.md, "Security").
+  firestore-rules:
+    if: github.event_name == 'push' && vars.DEPLOY_FIRESTORE_RULES == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Deploy Firestore rules
+        working-directory: firebase
+        env:
+          SA_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_TRENHEROES }}
+        run: |
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          printf '%s' "$SA_JSON" > "$GOOGLE_APPLICATION_CREDENTIALS"
+          npx --yes firebase-tools@15 deploy --only firestore:rules \
+            --project trenheroes --non-interactive
+          rm -f "$GOOGLE_APPLICATION_CREDENTIALS"

@@ -6,6 +6,8 @@ rules_version = '2';
 // email to `members/{email}`. Only members get in. Admin (captain)
 // actions need the email as a doc in `admins/{email}` (Firebase console).
 // @trenser.com Google accounts still work while everyone switches over.
+// Admins can shut anyone out, @trenser.com accounts included, by adding
+// their email to `blocked/{email}` (e.g. when someone leaves Trenser).
 // Works on the free Spark plan: no Cloud Functions or custom claims needed.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -20,6 +22,7 @@ service cloud.firestore {
 
     function isTrensian() {
       return isSignedIn()
+        && !exists(/databases/$(database)/documents/blocked/$(myEmail()))
         && (myEmail().matches('[^@]+@trenser[.]com')
             || exists(/databases/$(database)/documents/members/$(myEmail()))
             || exists(/databases/$(database)/documents/admins/$(myEmail())));
@@ -42,6 +45,40 @@ service cloud.firestore {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
     }
 
+    // Optional text field: missing, null, or a string of at most `max`
+    // characters. Keeps junk and oversized values out of shared docs.
+    function optText(data, field, max) {
+      return !(field in data)
+        || data[field] == null
+        || (data[field] is string && data[field].size() <= max);
+    }
+
+    // Google account photos only, so nobody can plant a tracking image or
+    // an arbitrary link that admins and players load.
+    function validPhotoUrl(data) {
+      return !('photoUrl' in data)
+        || data.photoUrl == null
+        || (data.photoUrl is string
+            && data.photoUrl.size() <= 500
+            && data.photoUrl.matches('https://[a-z0-9-]+[.]googleusercontent[.]com/.*'));
+    }
+
+    // Server time only, when present.
+    function optServerTime(data, field) {
+      return !(field in data) || data[field] == request.time;
+    }
+
+    function validProfileEdits(data) {
+      return optText(data, 'department', 60)
+        && optText(data, 'jersey', 10)
+        && optText(data, 'playingRole', 40)
+        && optText(data, 'battingStyle', 40)
+        && optText(data, 'bowlingStyle', 40)
+        && optText(data, 'cricHeroesUrl', 300)
+        && optText(data, 'scorecardName', 60)
+        && validCricHeroesUrl(data);
+    }
+
     function validCricHeroesUrl(data) {
       return !('cricHeroesUrl' in data)
         || data.cricHeroesUrl == null
@@ -54,11 +91,17 @@ service cloud.firestore {
       allow read: if isTrensian();
       allow create: if isMe(uid)
         && request.resource.data.keys().hasOnly(['name', 'email', 'photoUrl', 'createdAt'])
-        && request.resource.data.email == myEmail();
+        && request.resource.data.email == myEmail()
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 80
+        && validPhotoUrl(request.resource.data)
+        && optServerTime(request.resource.data, 'createdAt');
       allow update: if isMe(uid)
         && onlyChanges(['department', 'jersey', 'playingRole', 'battingStyle',
                         'bowlingStyle', 'cricHeroesUrl', 'scorecardName', 'updatedAt'])
-        && validCricHeroesUrl(request.resource.data);
+        && validProfileEdits(request.resource.data)
+        && optServerTime(request.resource.data, 'updatedAt');
       // Admins write stats, and remember how a player's name appears on
       // scorecards so the next upload matches automatically.
       allow update: if isAdmin()
@@ -69,9 +112,14 @@ service cloud.firestore {
                 && request.resource.data.scorecardName.size() <= 60));
       allow delete: if false;
 
-      // Push tokens: only the owner.
+      // Push tokens: only the owner, and only a short list of them.
       match /private/{doc} {
-        allow read, write: if isMe(uid);
+        allow read, delete: if isMe(uid);
+        allow create, update: if isMe(uid)
+          && request.resource.data.keys().hasOnly(['tokens', 'updatedAt'])
+          && (!('tokens' in request.resource.data)
+              || (request.resource.data.tokens is list
+                  && request.resource.data.tokens.size() <= 10));
       }
     }
 
@@ -80,12 +128,14 @@ service cloud.firestore {
       allow read: if isTrensian();
       allow write: if isAdmin();
 
-      // Each player answers for themselves only.
+      // Each player answers for themselves only, for a practice that exists.
       match /rsvps/{uid} {
         allow read: if isTrensian();
         allow create, update: if isMe(uid)
+          && exists(/databases/$(database)/documents/practices/$(practiceId))
           && request.resource.data.keys().hasOnly(['status', 'updatedAt'])
-          && request.resource.data.status in ['going', 'cant'];
+          && request.resource.data.status in ['going', 'cant']
+          && optServerTime(request.resource.data, 'updatedAt');
         allow delete: if isMe(uid) || isAdmin();
       }
     }
@@ -147,10 +197,26 @@ service cloud.firestore {
         && request.resource.data.status == 'pending'
         && request.resource.data.name is string
         && request.resource.data.name.size() <= 80
+        && validPhotoUrl(request.resource.data)
         && request.resource.data.requestedAt == request.time;
       allow update: if isAdmin()
         && onlyChanges(['status'])
         && request.resource.data.status == 'rejected';
+      allow delete: if isAdmin();
+    }
+
+    // Blocked emails: shut out even if they are @trenser.com, approved or
+    // admins. Admins manage it in the app; nobody can block themselves.
+    // Anyone signed in may check whether they themselves are blocked.
+    match /blocked/{email} {
+      allow get: if isSignedIn() && email == myEmail();
+      allow get, list: if isAdmin();
+      allow create, update: if isAdmin()
+        && email != myEmail()
+        && email.matches('[^@ A-Z]+@[^@ A-Z]+[.][a-z]+')
+        && request.resource.data.keys().hasOnly(['blockedBy', 'blockedAt'])
+        && request.resource.data.blockedBy == myEmail()
+        && optServerTime(request.resource.data, 'blockedAt');
       allow delete: if isAdmin();
     }
 

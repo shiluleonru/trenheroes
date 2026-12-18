@@ -38,4 +38,19 @@ void main() {
       expect(normalizeEmail(bad), isNull, reason: '$bad');
     }
   });
+
+  test('keeps only Google account photo links', () {
+    const ok = 'https://lh3.googleusercontent.com/a/ACg8ocK=s96-c';
+    expect(googlePhotoUrl(ok), ok);
+    for (final bad in [
+      null,
+      'http://lh3.googleusercontent.com/a/x',
+      'https://evil.io/pixel.gif',
+      'https://lh3.googleusercontent.com.evil.io/a',
+      'https://evil.io/?u=https://lh3.googleusercontent.com/',
+      'https://lh3.googleusercontent.com/${'x' * 500}',
+    ]) {
+      expect(googlePhotoUrl(bad), isNull, reason: '$bad');
+    }
+  });
 }

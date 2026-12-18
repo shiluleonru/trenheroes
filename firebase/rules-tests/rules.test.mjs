@@ -225,3 +225,67 @@ test("access requests: file your own once, admins approve or reject", async () =
   await assertSucceeds(deleteDoc(doc(captain(), "accessRequests/eve@gmail.com")));
   await assertSucceeds(getDoc(doc(outsider(), "practices/p1")));
 });
+
+test("blocked emails are shut out, @trenser.com and approved alike", async () => {
+  await assertSucceeds(getDoc(doc(arjun(), "practices/p1")));
+  await assertSucceeds(getDoc(doc(approved(), "practices/p1")));
+  const block = {blockedBy: "captain@trenser.com", blockedAt: serverTimestamp()};
+  // Only admins block, and never themselves or with someone else's name.
+  await assertFails(setDoc(doc(arjun(), "blocked/ravi.k@gmail.com"), {blockedBy: "arjun.nair@trenser.com"}));
+  await assertFails(setDoc(doc(captain(), "blocked/captain@trenser.com"), block));
+  await assertFails(setDoc(doc(captain(), "blocked/arjun.nair@trenser.com"), {...block, blockedBy: "x@trenser.com"}));
+  await assertFails(setDoc(doc(captain(), "blocked/Arjun.Nair@trenser.com"), block));
+  await assertSucceeds(setDoc(doc(captain(), "blocked/arjun.nair@trenser.com"), block));
+  await assertSucceeds(setDoc(doc(captain(), "blocked/ravi.k@gmail.com"), block));
+  for (const db of [arjun(), approved()]) {
+    await assertFails(getDoc(doc(db, "practices/p1")));
+    await assertFails(getDoc(doc(db, "users/arjun")));
+    await assertFails(setDoc(doc(db, "practices/p1/rsvps/arjun"), {status: "going"}));
+  }
+  // The blocked person can see that they are blocked, nothing else.
+  await assertSucceeds(getDoc(doc(arjun(), "blocked/arjun.nair@trenser.com")));
+  await assertFails(getDoc(doc(arjun(), "blocked/ravi.k@gmail.com")));
+  await assertFails(getDocs(collection(approved(), "blocked")));
+  await assertSucceeds(getDocs(collection(captain(), "blocked")));
+  // A blocked admin loses admin rights too.
+  await env.withSecurityRulesDisabled((ctx) =>
+    setDoc(doc(ctx.firestore(), "blocked/captain@trenser.com"), {blockedBy: "x@trenser.com"}));
+  await assertFails(addDoc(collection(captain(), "practices"), {title: "x"}));
+  await env.withSecurityRulesDisabled((ctx) => deleteDoc(doc(ctx.firestore(), "blocked/captain@trenser.com")));
+  // Unblocking lets them back in.
+  await assertFails(deleteDoc(doc(approved(), "blocked/arjun.nair@trenser.com")));
+  await assertSucceeds(deleteDoc(doc(captain(), "blocked/arjun.nair@trenser.com")));
+  await assertSucceeds(getDoc(doc(arjun(), "practices/p1")));
+});
+
+test("profile text fields have sane types and sizes", async () => {
+  await assertFails(updateDoc(doc(arjun(), "users/arjun"), {department: "x".repeat(61)}));
+  await assertFails(updateDoc(doc(arjun(), "users/arjun"), {jersey: {n: 1}}));
+  await assertFails(updateDoc(doc(arjun(), "users/arjun"), {playingRole: 7}));
+  await assertFails(updateDoc(doc(arjun(), "users/arjun"), {updatedAt: new Date(0)}));
+  await assertSucceeds(updateDoc(doc(arjun(), "users/arjun"), {department: "QA", jersey: null, updatedAt: serverTimestamp()}));
+  const db = env.authenticatedContext("new2", google("new.two@trenser.com")).firestore();
+  const base = {name: "New Two", email: "new.two@trenser.com"};
+  await assertFails(setDoc(doc(db, "users/new2"), {...base, name: ""}));
+  await assertFails(setDoc(doc(db, "users/new2"), {...base, name: "x".repeat(81)}));
+  await assertFails(setDoc(doc(db, "users/new2"), {...base, photoUrl: "https://evil.io/pixel.png"}));
+  await assertFails(setDoc(doc(db, "users/new2"), {...base, photoUrl: "http://lh3.googleusercontent.com/a/x"}));
+  await assertSucceeds(setDoc(doc(db, "users/new2"), {...base, photoUrl: "https://lh3.googleusercontent.com/a/ACg8oc", createdAt: serverTimestamp()}));
+});
+
+test("access requests only carry Google profile photos", async () => {
+  const req = {name: "Eve", uid: "eve", status: "pending", requestedAt: serverTimestamp()};
+  await assertFails(setDoc(doc(outsider(), "accessRequests/eve@gmail.com"), {...req, photoUrl: "https://evil.io/track.gif"}));
+  await assertFails(setDoc(doc(outsider(), "accessRequests/eve@gmail.com"), {...req, photoUrl: "https://lh3.googleusercontent.com.evil.io/a"}));
+  await assertSucceeds(setDoc(doc(outsider(), "accessRequests/eve@gmail.com"), {...req, photoUrl: "https://lh3.googleusercontent.com/a/x=s96-c"}));
+});
+
+test("RSVPs only for practices that exist", async () => {
+  await assertFails(setDoc(doc(arjun(), "practices/nope/rsvps/arjun"), {status: "going"}));
+  await assertSucceeds(setDoc(doc(arjun(), "practices/p1/rsvps/arjun"), {status: "going", updatedAt: serverTimestamp()}));
+});
+
+test("push token docs stay small", async () => {
+  await assertFails(setDoc(doc(arjun(), "users/arjun/private/messaging"), {tokens: Array(11).fill("t")}));
+  await assertFails(setDoc(doc(arjun(), "users/arjun/private/messaging"), {junk: "x"}));
+});

@@ -14,8 +14,22 @@ class MembersScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final requests = ref.watch(pendingRequestsProvider).value ?? const [];
+    final blocked = ref.watch(blockedProvider).value ?? const [];
     return Scaffold(
-      appBar: AppBar(title: const Text('Player access')),
+      appBar: AppBar(
+        title: const Text('Player access'),
+        actions: [
+          IconButton(
+            key: const Key('blockEmail'),
+            tooltip: 'Block an email',
+            icon: const Icon(Icons.block),
+            onPressed: () => showDialog<void>(
+              context: context,
+              builder: (_) => const BlockEmailDialog(),
+            ),
+          ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => showDialog<void>(
           context: context,
@@ -58,6 +72,27 @@ class MembersScreen extends ConsumerWidget {
                       ),
                     ),
                   ),
+                SectionTitle('Blocked (${blocked.length})'),
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(20, 4, 20, 8),
+                  child: Text(
+                    'Blocked emails can\'t use TrenHeroes at all, even '
+                    '@trenser.com accounts. Block someone who has left '
+                    'Trenser.',
+                  ),
+                ),
+                for (final email in blocked)
+                  Card(
+                    child: ListTile(
+                      leading: const Icon(Icons.block, color: Colors.black54),
+                      title: Text(email),
+                      trailing: TextButton(
+                        onPressed: () =>
+                            ref.read(repositoryProvider).unblockEmail(email),
+                        child: const Text('Unblock'),
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -87,6 +122,74 @@ class MembersScreen extends ConsumerWidget {
       ),
     );
     if (ok == true) await ref.read(repositoryProvider).removeMember(email);
+  }
+}
+
+/// Blocks an email: it loses access straight away and is taken off the
+/// approved list.
+class BlockEmailDialog extends ConsumerStatefulWidget {
+  const BlockEmailDialog({super.key});
+  @override
+  ConsumerState<BlockEmailDialog> createState() => _BlockEmailDialogState();
+}
+
+class _BlockEmailDialogState extends ConsumerState<BlockEmailDialog> {
+  final _form = GlobalKey<FormState>();
+  final _email = TextEditingController();
+  bool _saving = false;
+
+  Future<void> _save() async {
+    if (!_form.currentState!.validate()) return;
+    final me = ref.read(authUserProvider).value?.email;
+    if (me == null) return;
+    setState(() => _saving = true);
+    try {
+      await ref
+          .read(repositoryProvider)
+          .blockEmail(normalizeEmail(_email.text)!, me);
+      if (mounted) Navigator.of(context).pop();
+    } catch (e) {
+      if (mounted) {
+        setState(() => _saving = false);
+        showSnack(context, 'Could not block: $e');
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final me = ref.watch(authUserProvider).value?.email?.toLowerCase();
+    return AlertDialog(
+      title: const Text('Block an email'),
+      content: Form(
+        key: _form,
+        child: TextFormField(
+          key: const Key('blockedEmail'),
+          controller: _email,
+          keyboardType: TextInputType.emailAddress,
+          decoration: const InputDecoration(
+            labelText: 'Email to block',
+            hintText: 'name@trenser.com',
+          ),
+          validator: (v) {
+            final email = normalizeEmail(v);
+            if (email == null) return 'Enter an email address';
+            if (email == me) return 'You can\'t block yourself';
+            return null;
+          },
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: _saving ? null : _save,
+          child: const Text('Block'),
+        ),
+      ],
+    );
   }
 }
 

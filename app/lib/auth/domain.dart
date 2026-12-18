@@ -19,3 +19,13 @@ String? normalizeEmail(String? input) {
   final email = input.trim().toLowerCase();
   return RegExp(r'^[^@\s]+@[^@\s]+\.[a-z]+$').hasMatch(email) ? email : null;
 }
+
+/// Keeps a profile photo link only when it is a Google account photo
+/// (`https://….googleusercontent.com/…`), the same check the Firestore rules
+/// make. Anything else is dropped so sign-up never fails on it.
+String? googlePhotoUrl(String? url) {
+  if (url == null || url.length > 500) return null;
+  return RegExp(r'^https://[a-z0-9-]+\.googleusercontent\.com/').hasMatch(url)
+      ? url
+      : null;
+}
