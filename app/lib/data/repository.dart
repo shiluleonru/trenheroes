@@ -252,6 +252,27 @@ class Repository {
     'createdAt': FieldValue.serverTimestamp(),
   });
 
+  /// Records a practice that happened but was never scheduled in the app,
+  /// with attendance already marked, so it counts in the attendance sheet
+  /// straight away. Rules allow practice writes for admins only.
+  Future<void> recordPastPractice({
+    required String title,
+    required String venue,
+    String? mapsUrl,
+    required DateTime startsAt,
+    required String createdBy,
+    required Set<String> attended,
+  }) => _practices.add({
+    'title': title,
+    'venue': venue,
+    'mapsUrl': mapsUrl,
+    'startsAt': Timestamp.fromDate(startsAt),
+    'createdBy': createdBy,
+    'attended': attended.toList(),
+    'attendanceTaken': true,
+    'createdAt': FieldValue.serverTimestamp(),
+  });
+
   // ---- Grounds ----
 
   Stream<List<Ground>> watchGrounds() => _db

@@ -7,6 +7,7 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/models.dart';
 import '../practice/whos_coming_screen.dart';
+import 'record_practice_screen.dart';
 
 class AttendanceSheetScreen extends ConsumerWidget {
   const AttendanceSheetScreen({super.key});
@@ -16,13 +17,20 @@ class AttendanceSheetScreen extends ConsumerWidget {
     final players = ref.watch(activePlayersProvider).value ?? const [];
     return Scaffold(
       appBar: AppBar(title: const Text('Attendance')),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => Navigator.of(
+          context,
+        ).push(MaterialPageRoute(builder: (_) => const RecordPracticeScreen())),
+        icon: const Icon(Icons.playlist_add_check),
+        label: const Text('Add missed practice'),
+      ),
       body: ref.watch(pastPracticesProvider).view((practices) {
         final rows = [
           for (final p in players) (p, attendancePercent(p.uid, practices)),
         ]..sort((a, b) => (b.$2 ?? -1).compareTo(a.$2 ?? -1));
         final taken = practices.where((p) => p.attendanceTaken).length;
         return ListView(
-          padding: const EdgeInsets.only(bottom: 24),
+          padding: const EdgeInsets.only(bottom: 96),
           children: [
             SectionTitle('Players · $taken practices counted'),
             Card(

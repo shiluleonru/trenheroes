@@ -56,7 +56,7 @@ class AdminScreen extends ConsumerWidget {
               leading: const Icon(Icons.fact_check, color: BrandColors.primary),
               title: const Text('Attendance sheet'),
               subtitle: const Text(
-                'Per-player attendance %, mark past practices',
+                'Per-player attendance %, mark or add past practices',
               ),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => open(const AttendanceSheetScreen()),
