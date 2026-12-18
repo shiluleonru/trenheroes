@@ -53,10 +53,10 @@ class _WhosComingScreenState extends ConsumerState<WhosComingScreen> {
   @override
   Widget build(BuildContext context) {
     final rsvps = ref.watch(rsvpsProvider(widget.practice.id)).value ?? {};
-    final players = ref.watch(playersProvider).value ?? const [];
+    final players = ref.watch(activePlayersProvider).value ?? const [];
     return Scaffold(
       appBar: AppBar(title: const Text("Who's coming")),
-      body: ref.watch(playersProvider).view((players) {
+      body: ref.watch(activePlayersProvider).view((players) {
         final going = players.where((p) => rsvps[p.uid] == RsvpStatus.going);
         final cant = players.where((p) => rsvps[p.uid] == RsvpStatus.cant);
         final none = players.where((p) => !rsvps.containsKey(p.uid));
