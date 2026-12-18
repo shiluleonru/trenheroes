@@ -94,8 +94,8 @@ class PracticeCard extends ConsumerWidget {
                   onPressed: () => confirmDeletePractice(context, ref, practice),
                   icon: const Icon(Icons.delete_outline),
                 ),
-              if (isAdmin)
-                TextButton.icon(
+              TextButton.icon(
+                  key: const Key('whosComing'),
                   onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                       builder: (_) => WhosComingScreen(practice: practice))),
                   icon: const Icon(Icons.groups),
