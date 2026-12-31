@@ -64,4 +64,18 @@ void main() {
     final s = computeStats([e(runs: 12)]);
     expect(milestonesCrossed('Asha', s, s, null), isEmpty);
   });
+
+  test('opponentOf reads our opponent from either side', () {
+    expect(opponentOf('Trenser Whites vs Avenue'), 'Avenue');
+    expect(opponentOf('ROYAL KINGS v trenser whites'), 'ROYAL KINGS');
+    expect(opponentOf('League final'), isNull);
+    expect(opponentOf('Avenue vs Maestros'), isNull);
+  });
+
+  test('correcting a score down undoes only the milestones it lost', () {
+    final before = computeStats([e(runs: 200), e(runs: 52)]);
+    final after = computeStats([e(runs: 200), e(runs: 45)]);
+    expect(milestonesUndone(before, after), ['fifty-1', 'runs-250']);
+    expect(milestonesUndone(after, before), isEmpty);
+  });
 }

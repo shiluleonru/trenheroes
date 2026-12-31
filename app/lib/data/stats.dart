@@ -1,4 +1,5 @@
 import 'models.dart';
+import 'scorecard_parser.dart' show homeTeamName;
 
 /// Career totals and milestones, calculated in the app when a captain saves
 /// match figures (the free Spark plan has no Cloud Functions).
@@ -44,6 +45,21 @@ PlayerStats computeStats(Iterable<MatchStatEntry> entries) {
     stumpings: stumpings,
   );
 }
+
+/// Our opponent in a match named 'Trenser Whites vs Avenue', or null when the
+/// name doesn't have that shape.
+String? opponentOf(String matchName) {
+  final parts = matchName.split(RegExp(r'\s+vs?\.?\s+', caseSensitive: false));
+  if (parts.length != 2) return null;
+  String norm(String s) => s.trim().toLowerCase();
+  if (norm(parts[0]) == norm(homeTeamName)) return parts[1].trim();
+  if (norm(parts[1]) == norm(homeTeamName)) return parts[0].trim();
+  return null;
+}
+
+/// Keys of cheers a correction made untrue, e.g. a fifty edited down to 45.
+List<String> milestonesUndone(PlayerStats before, PlayerStats after) =>
+    [for (final m in milestonesCrossed('', after, before, null)) m.key];
 
 class Milestone {
   const Milestone(this.key, this.title, this.detail);

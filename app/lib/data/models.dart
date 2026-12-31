@@ -235,6 +235,7 @@ class Cheer {
 /// One player's figures in one match, entered by a captain/admin.
 class MatchStatEntry {
   const MatchStatEntry({
+    this.id = '',
     required this.uid,
     required this.matchName,
     required this.playedOn,
@@ -249,13 +250,19 @@ class MatchStatEntry {
     this.stumpings = 0,
   });
 
+  /// Firestore document id; empty until saved.
+  final String id;
   final String uid, matchName;
   final DateTime playedOn;
   final int runs, balls, wickets, runsConceded, catches, runOuts, stumpings;
   final double overs;
   final bool notOut;
 
-  factory MatchStatEntry.fromMap(Map<String, dynamic> m) => MatchStatEntry(
+  factory MatchStatEntry.fromMap(
+    Map<String, dynamic> m, {
+    String id = '',
+  }) => MatchStatEntry(
+    id: id,
     uid: _str(m['uid']) ?? '',
     matchName: _str(m['matchName']) ?? '',
     playedOn: _date(m['playedOn']),

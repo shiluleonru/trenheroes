@@ -136,6 +136,12 @@ final leadersProvider = StreamProvider.family<List<PlayerProfile>, String>(
   (ref, field) => ref.watch(repositoryProvider).watchLeaders(field),
 );
 
+/// One player's match-by-match figures, loaded only while someone looks at them.
+final playerMatchesProvider = StreamProvider.autoDispose
+    .family<List<MatchStatEntry>, String>(
+      (ref, uid) => ref.watch(repositoryProvider).watchPlayerMatches(uid),
+    );
+
 final cheersProvider = StreamProvider<List<Cheer>>(
   (ref) => ref.watch(repositoryProvider).watchCheers(),
 );
