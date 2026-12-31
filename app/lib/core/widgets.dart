@@ -25,6 +25,10 @@ class PlayerAvatar extends StatelessWidget {
   }
 }
 
+/// 4.0 reads as '4', 3.2 stays '3.2'.
+String formatOvers(double overs) =>
+    overs.toString().replaceFirst(RegExp(r'\.0$'), '');
+
 class SectionTitle extends StatelessWidget {
   const SectionTitle(this.text, {super.key, this.trailing});
   final String text;

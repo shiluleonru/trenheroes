@@ -10,7 +10,10 @@ import '../../data/models.dart';
 /// Captain/admin enters one player's figures from a match scorecard
 /// (typically copied from CricHeroes by hand; we never scrape it).
 class MatchStatsScreen extends ConsumerStatefulWidget {
-  const MatchStatsScreen({super.key});
+  const MatchStatsScreen({super.key, this.entry});
+
+  /// Saved figures to correct; null when entering a new match.
+  final MatchStatEntry? entry;
   @override
   ConsumerState<MatchStatsScreen> createState() => _MatchStatsScreenState();
 }
@@ -36,14 +39,32 @@ class _MatchStatsScreenState extends ConsumerState<MatchStatsScreen> {
   DateTime _playedOn = DateTime.now();
   bool _saving = false;
 
+  @override
+  void initState() {
+    super.initState();
+    final e = widget.entry;
+    if (e == null) return;
+    _uid = e.uid;
+    _match.text = e.matchName;
+    _playedOn = e.playedOn;
+    _notOut = e.notOut;
+    _overs.text = formatOvers(e.overs);
+    e.toMap().forEach((k, v) => _fields[k]?.text = '$v');
+  }
+
   int _n(String k) => int.tryParse(_fields[k]!.text) ?? 0;
 
   Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
     setState(() => _saving = true);
     try {
-      final cheers = await ref.read(repositoryProvider).addMatchStat(
+      final repo = ref.read(repositoryProvider);
+      final old = widget.entry;
+      final cheers = await (old == null
+              ? repo.addMatchStat
+              : repo.updateMatchStat)(
           MatchStatEntry(
+            id: old?.id ?? '',
             uid: _uid!,
             matchName: _match.text.trim(),
             playedOn: _playedOn,
@@ -64,6 +85,10 @@ class _MatchStatsScreenState extends ConsumerState<MatchStatsScreen> {
           cheers.isEmpty
               ? 'Saved. Leaderboards updated.'
               : 'Saved. Cheer posted: ${cheers.map((c) => c.title).join(', ')}');
+      if (old != null) {
+        Navigator.of(context).pop();
+        return;
+      }
       setState(() {
         _uid = null;
         _notOut = false;
@@ -74,6 +99,38 @@ class _MatchStatsScreenState extends ConsumerState<MatchStatsScreen> {
       });
     } catch (e) {
       if (mounted) showSnack(context, 'Could not save: $e');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _delete() async {
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Remove this match?'),
+        content: const Text(
+            "It is taken off this player's record and totals only. "
+            "This can't be undone."),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Cancel')),
+          FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Remove')),
+        ],
+      ),
+    );
+    if (sure != true || !mounted) return;
+    setState(() => _saving = true);
+    try {
+      await ref.read(repositoryProvider).deleteMatchStat(widget.entry!);
+      if (!mounted) return;
+      showSnack(context, 'Removed. Leaderboards updated.');
+      Navigator.of(context).pop();
+    } catch (e) {
+      if (mounted) showSnack(context, 'Could not remove: $e');
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -94,8 +151,20 @@ class _MatchStatsScreenState extends ConsumerState<MatchStatsScreen> {
   @override
   Widget build(BuildContext context) {
     final players = ref.watch(playersProvider).value ?? const [];
+    final editing = widget.entry != null;
+    final now = DateTime.now();
     return Scaffold(
-      appBar: AppBar(title: const Text('Enter match figures')),
+      appBar: AppBar(
+        title: Text(editing ? 'Edit match figures' : 'Enter match figures'),
+        actions: [
+          if (editing)
+            IconButton(
+              tooltip: 'Remove match',
+              icon: const Icon(Icons.delete_outline),
+              onPressed: _saving ? null : _delete,
+            ),
+        ],
+      ),
       body: Form(
         key: _form,
         child: ListView(padding: const EdgeInsets.all(16), children: [
@@ -113,9 +182,11 @@ class _MatchStatsScreenState extends ConsumerState<MatchStatsScreen> {
             onTap: () async {
               final d = await showDatePicker(
                   context: context,
-                  initialDate: _playedOn,
-                  firstDate: DateTime(2020),
-                  lastDate: DateTime.now());
+                  initialDate: _playedOn.isAfter(now) ? now : _playedOn,
+                  firstDate: _playedOn.isBefore(DateTime(2020))
+                      ? _playedOn
+                      : DateTime(2020),
+                  lastDate: now);
               if (d != null) setState(() => _playedOn = d);
             },
           ),
@@ -126,7 +197,8 @@ class _MatchStatsScreenState extends ConsumerState<MatchStatsScreen> {
               for (final p in players)
                 DropdownMenuItem(value: p.uid, child: Text(p.name))
             ],
-            onChanged: (v) => setState(() => _uid = v),
+            // Figures stay with their player; only the numbers are corrected.
+            onChanged: editing ? null : (v) => setState(() => _uid = v),
             validator: (v) => v == null ? 'Pick a player' : null,
           ),
           const SizedBox(height: 12),

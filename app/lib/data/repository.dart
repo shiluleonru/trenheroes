@@ -350,27 +350,63 @@ class Repository {
       'enteredBy': enteredBy,
       'createdAt': FieldValue.serverTimestamp(),
     });
+    return _refreshStats(entry.uid, latest: entry);
+  }
+
+  /// Corrects saved match figures and brings the player's totals into step.
+  Future<List<Milestone>> updateMatchStat(
+    MatchStatEntry entry,
+    String editedBy,
+  ) async {
+    await _db.collection('matchStats').doc(entry.id).update({
+      ...entry.toMap(),
+      'editedBy': editedBy,
+      'editedAt': FieldValue.serverTimestamp(),
+    });
+    return _refreshStats(entry.uid, latest: entry);
+  }
+
+  /// Removes one match from a player and brings their totals into step.
+  Future<void> deleteMatchStat(MatchStatEntry entry) async {
+    await _db.collection('matchStats').doc(entry.id).delete();
+    await _refreshStats(entry.uid);
+  }
+
+  /// Recalculates a player's totals from the matches saved for them.
+  Future<void> recalculateStats(String uid) => _refreshStats(uid);
+
+  /// Rebuilds career stats from every saved match. Posts cheers for
+  /// milestones [latest] reached and removes cheers that are no longer true.
+  Future<List<Milestone>> _refreshStats(
+    String uid, {
+    MatchStatEntry? latest,
+  }) async {
     final all = await _db
         .collection('matchStats')
-        .where('uid', isEqualTo: entry.uid)
+        .where('uid', isEqualTo: uid)
         .get();
     final stats = computeStats(
       all.docs.map((d) => MatchStatEntry.fromMap(d.data())),
     );
 
     return _db.runTransaction((tx) async {
-      final userRef = _users.doc(entry.uid);
+      final userRef = _users.doc(uid);
       final user = PlayerProfile.fromDoc(await tx.get(userRef));
-      final milestones = milestonesCrossed(user.name, user.stats, stats, entry);
+      final milestones = latest == null
+          ? const <Milestone>[]
+          : milestonesCrossed(user.name, user.stats, stats, latest);
       final fresh = <(DocumentReference<Map<String, dynamic>>, Milestone)>[];
       for (final m in milestones) {
-        final ref = _db.collection('cheers').doc('${entry.uid}_${m.key}');
+        final ref = _db.collection('cheers').doc('${uid}_${m.key}');
         if (!(await tx.get(ref)).exists) fresh.add((ref, m));
       }
       tx.update(userRef, {'stats': stats.toMap()});
+      for (final key in milestonesUndone(user.stats, stats)) {
+        tx.delete(_db.collection('cheers').doc('${uid}_$key'));
+      }
       for (final (ref, m) in fresh) {
         tx.set(ref, {
-          'uid': entry.uid,
+          'uid': uid,
           'playerName': user.name,
           'title': m.title,
           'detail': m.detail,
@@ -380,6 +416,20 @@ class Repository {
       return [for (final f in fresh) f.$2];
     });
   }
+
+  /// One player's figures match by match, newest first. Sorted here rather
+  /// than in the query, so no Firestore index is needed.
+  Stream<List<MatchStatEntry>> watchPlayerMatches(String uid) => _db
+      .collection('matchStats')
+      .where('uid', isEqualTo: uid)
+      .snapshots()
+      .map(
+        (q) =>
+            q.docs
+                .map((d) => MatchStatEntry.fromMap(d.data(), id: d.id))
+                .toList()
+              ..sort((a, b) => b.playedOn.compareTo(a.playedOn)),
+      );
 
   /// Remembers how [uid]'s name appears on scorecards (admin or the player).
   Future<void> setScorecardName(String uid, String name) =>

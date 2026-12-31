@@ -111,6 +111,16 @@ test("only admins schedule practice, mark attendance, enter figures", async () =
   await assertSucceeds(addDoc(collection(captain(), "matchStats"), {uid: "arjun", runs: 100}));
 });
 
+test("only admins correct or remove match figures; players can read them", async () => {
+  await env.withSecurityRulesDisabled((ctx) =>
+    setDoc(doc(ctx.firestore(), "matchStats/m1"), {uid: "arjun", runs: 45}));
+  await assertSucceeds(getDoc(doc(arjun(), "matchStats/m1")));
+  await assertFails(updateDoc(doc(arjun(), "matchStats/m1"), {runs: 100}));
+  await assertFails(deleteDoc(doc(arjun(), "matchStats/m1")));
+  await assertSucceeds(updateDoc(doc(captain(), "matchStats/m1"), {runs: 54}));
+  await assertSucceeds(deleteDoc(doc(captain(), "matchStats/m1")));
+});
+
 test("only admins delete a practice and its RSVPs", async () => {
   await env.withSecurityRulesDisabled((ctx) =>
     setDoc(doc(ctx.firestore(), "practices/p1/rsvps/ravi"), {status: "going"}));
